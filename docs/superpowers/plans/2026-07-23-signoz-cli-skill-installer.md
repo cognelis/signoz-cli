@@ -294,7 +294,7 @@ Run:
 ```sh
 python3 -m unittest tests/test_agent_integration.py
 python3 scripts/validate-agent-integration.py
-python3 /home/example/.codex/skills/.system/skill-creator/scripts/quick_validate.py plugins/signoz-cli/skills/signoz-cli
+python3 "${CODEX_HOME:-$HOME/.codex}"/skills/.system/skill-creator/scripts/quick_validate.py plugins/signoz-cli/skills/signoz-cli
 ```
 
 Expected: all validators pass.

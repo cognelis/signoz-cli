@@ -6,6 +6,12 @@ baselines, not evidence of a published release.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-11-28
+
+### Changed
+
+- Published package and plugin metadata omit the maintainer email; development examples use portable paths. Native release builds remap local compiler paths.
+
 ## [0.9.0] - 2026-11-12
 
 ### Added
@@ -45,7 +51,7 @@ baselines, not evidence of a published release.
 
 ### Changed
 
-- Record the maintainer as `dnvyrn <31705329+dnvyrn@users.noreply.github.com>` and document Codex/Claude
+- Record the maintainer as `dnvyrn` and document Codex/Claude
   collaboration. Future commits include meaningful rationale and validation,
   with AI co-author trailers only for actual participants; history is unchanged.
 

@@ -114,7 +114,7 @@ are updated by `signoz-cli skills install`.
 
 ## 第五轮：doctor 包与 Skill 版本诊断
 
-参考 `/home/example/git/jenkins-cli/internal/app/doctor.go` 的诊断规则：更新查询最多 5 秒，
+参考 `jenkins-cli/internal/app/doctor.go` 的诊断规则：更新查询最多 5 秒，
 可显式跳过；加载版本与安装版本分开判断，升级信息不参与连接健康或退出码计算。
 新检查追加到原报告末尾，保留原有列与输出 envelope；版本信息来自公开发布元数据和本地 Skill 文件，
 不复用业务认证。Skill frontmatter 版本随产品版本更新，并由发布检查防止漂移。
