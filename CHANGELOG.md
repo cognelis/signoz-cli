@@ -8,6 +8,8 @@ baselines, not evidence of a published release.
 
 ### Changed
 
+- Preserve nested domain fields named data when rendering terminal record details.
+
 - Recognize Skill versions with inline YAML comments in local diagnostics and provide bilingual README guides.
 
 ## [0.9.1] - 2026-11-28

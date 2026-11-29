@@ -117,6 +117,8 @@ printf '%s' "$QUERY_JSON" | signoz-cli --output json query run --file -
 
 ### 输出和退出码
 
+详情中的嵌套 `data` 字段属于业务记录；可用 JSON 查看完整路径。
+
 ```json
 {
   "schemaVersion": "1",

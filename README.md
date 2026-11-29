@@ -168,6 +168,8 @@ A completed doctor run always writes its ordered `pass`/`fail`/`skipped` check a
 
 ## Query SigNoz
 
+A nested `data` field in dashboard or query details belongs to the record. Use the JSON result to inspect its full path.
+
 ```sh
 # Discover metrics
 signoz-cli --output json metrics list

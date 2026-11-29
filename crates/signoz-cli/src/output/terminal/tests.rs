@@ -193,3 +193,10 @@ fn empty_mixed_and_unfamiliar_shapes_remain_visible() {
     let collision = json!({"timestamp": "outer", "data": {"timestamp": "inner"}});
     assert_eq!(expand_query_row(&collision).as_ref(), &collision);
 }
+
+#[test]
+fn nested_domain_data_field_keeps_its_label() {
+    let data = json!({"status":"success", "data":{"settings":{"data":"sample payload"}}});
+    let (text, _) = render("dashboards.get", &data, 80);
+    assert!(text.contains("data: sample payload"), "{text}");
+}

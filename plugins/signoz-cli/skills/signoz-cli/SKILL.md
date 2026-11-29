@@ -285,3 +285,5 @@ Treat exit codes as follows:
 Before retaining logs or traces as a CI artifact, warn that telemetry can contain secrets or personal data. Do not print verbose output unless needed for diagnosis, and still verify that no secret value appears.
 
 When reviewing a customized Skill, distinguish its declared version from file alignment. A YAML comment after the version does not change that version. Check the file differences with `signoz-cli skills status` before an intended refresh.
+
+A nested `data` field in dashboard or query details belongs to the record. Use the JSON result to inspect its full path.

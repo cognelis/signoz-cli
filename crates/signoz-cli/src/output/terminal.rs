@@ -52,9 +52,33 @@ pub(super) fn write(
             data.get("current_profile").and_then(Value::as_str),
         )?;
     } else {
-        renderer.value(data, 0, false)?;
+        renderer.value(response_payload(data), 0, false)?;
     }
     Ok(renderer.shortened)
+}
+
+fn response_payload(mut value: &Value) -> &Value {
+    // Only remove the known API envelope, never a domain object's other fields.
+    while let Some(object) = value.as_object() {
+        if object.contains_key("data")
+            && object
+                .keys()
+                .all(|key| matches!(key.as_str(), "data" | "status" | "statusCode"))
+            && object
+                .get("status")
+                .is_none_or(|status| matches!(status.as_str(), Some("success" | "ok")))
+            && object.get("statusCode").is_none_or(|status| {
+                status
+                    .as_u64()
+                    .is_some_and(|status| (200..300).contains(&status))
+            })
+        {
+            value = &object["data"];
+        } else {
+            break;
+        }
+    }
+    value
 }
 
 struct Renderer<'a, W> {
@@ -78,27 +102,6 @@ impl<W: Write> Renderer<'_, W> {
     }
 
     fn value(&mut self, value: &Value, indent: usize, query_rows: bool) -> io::Result<()> {
-        // Only remove the known API envelope, never a domain object's other fields.
-        let mut value = value;
-        while let Some(object) = value.as_object() {
-            if object.contains_key("data")
-                && object
-                    .keys()
-                    .all(|key| matches!(key.as_str(), "data" | "status" | "statusCode"))
-                && object
-                    .get("status")
-                    .is_none_or(|status| matches!(status.as_str(), Some("success" | "ok")))
-                && object.get("statusCode").is_none_or(|status| {
-                    status
-                        .as_u64()
-                        .is_some_and(|status| (200..300).contains(&status))
-                })
-            {
-                value = &object["data"];
-            } else {
-                break;
-            }
-        }
         match value {
             Value::Array(rows) => self.array(rows, indent, query_rows),
             Value::Object(object) => self.details(object, indent),
