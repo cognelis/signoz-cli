@@ -1,17 +1,26 @@
 # signoz-cli
 
+**English** · [简体中文](README.zh-CN.md)
+
 `signoz-cli` is a Rust command-line client for repeatable, read-only SigNoz queries in terminals, CI jobs, and JSON pipelines. The repository also ships one Agent Skill and plugin manifests so Codex and Claude Code can use the CLI without inventing commands or exposing credentials.
 
 For general agent-led observability work, use the official [SigNoz Agent Skills](https://github.com/SigNoz/agent-skills) with the official [SigNoz MCP server](https://github.com/SigNoz/signoz-mcp-server). This repository's `signoz-cli` skill is deliberately narrow: it activates for explicit CLI, shell, CI, and JSON automation requests.
 
-## Build and install
+[Build and install](#build-and-install) · [Authenticate](#authenticate) · [Query SigNoz](#query-signoz) · [Shell completion](#shell-completion) · [Draft and review log/trace queries](#draft-and-review-logtrace-queries)
 
-Install the prebuilt CLI through npm:
+## Quick start
+
+Install with Node.js 18+. Enter the SigNoz URL and API key at the prompts. After the connection check succeeds, read up to five logs from the last hour.
 
 ```sh
 npm install -g @cognelis/signoz-cli
-signoz-cli version --output json
+signoz-cli --version
+signoz-cli init
+signoz-cli doctor --output json
+signoz-cli logs search --since 1h --limit 5
 ```
+
+## Build and install
 
 The npm installer verifies the matching release binary's SHA-256. macOS, Windows,
 and glibc-based Linux builds are provided for x64 and ARM64; see the
@@ -368,7 +377,7 @@ again afterward, then reload the agent context. File alignment does not prove
 that the running agent loaded the new Skill. Doctor remains the connection and
 version overview; this command provides per-file installation detail.
 
-## draft and review log/trace queries
+## Draft and review log/trace queries
 
 Build a fixed query payload locally, before selecting a connection:
 

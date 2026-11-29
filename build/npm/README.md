@@ -1,5 +1,7 @@
 # @cognelis/signoz-cli
 
+[English guide](https://github.com/cognelis/signoz-cli/blob/main/README.md) · [简体中文指南](https://github.com/cognelis/signoz-cli/blob/main/README.zh-CN.md)
+
 Read-only SigNoz queries, connection diagnostics, named environments, and shell
 completion for terminals, scripts, and coding agents.
 
