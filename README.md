@@ -10,15 +10,31 @@ For general agent-led observability work, use the official [SigNoz Agent Skills]
 
 ## Quick start
 
-Install with Node.js 18+. Enter the SigNoz URL and API key at the prompts. After the connection check succeeds, read up to five logs from the last hour.
+Install with Node.js 18+.
 
 ```sh
 npm install -g @cognelis/signoz-cli
 signoz-cli --version
+```
+
+Before connecting, you can [generate an offline request plan](#offline-preview-and-file-output) without a profile or credentials.
+
+Enter the SigNoz URL and API key at the prompts. After the connection check succeeds, read up to five logs from the last hour.
+
+```sh
 signoz-cli init
 signoz-cli doctor --output json
 signoz-cli logs search --since 1h --limit 5
 ```
+
+### Scripting quick reference
+
+| Command | Result to read |
+| --- | --- |
+| `signoz-cli --version` | Bare package version. |
+| `signoz-cli version --json` | Package version in `.data.version`. |
+| `signoz-cli profile list --json`, `signoz-cli config show --json` | An empty configuration returns `.data.current` as `null` and `.data.profiles` as `[]`. |
+| `signoz-cli skills status --json` | Read `.data[].status` for each installation. A `missing` entry can accompany exit code 0 when inspection succeeds. |
 
 ## Build and install
 
@@ -164,7 +180,9 @@ signoz-cli doctor --output json
 
 It checks the CLI version, connection configuration, credential availability, API connectivity, and service-account authentication in order. It sends one request to the same identity endpoint used by `auth check` and never emits the API key.
 
-A completed doctor run always writes its ordered `pass`/`fail`/`skipped` check array to stdout. An unhealthy result still exits with the matching nonzero code below, so scripts should capture stdout before testing the status. In JSON and raw modes, stderr stays empty unless `--verbose` is explicitly requested. `auth check` remains available when only the authenticated service-account identity is needed.
+A completed doctor run without `--out-file` writes its ordered `pass`/`fail`/`skipped` check array to stdout. An unhealthy result still exits with the matching nonzero code below, so scripts should capture stdout before testing the status. In JSON and raw modes, stderr stays empty unless `--verbose` is explicitly requested. `auth check` remains available when only the authenticated service-account identity is needed.
+
+On a failed check, `doctor --no-update-check --json --out-file report.json` preserves the previous file and still prints the diagnostic report to stdout. Check the exit code and read the ordered checks in `.data`.
 
 ## Query SigNoz
 
@@ -269,6 +287,36 @@ Exit codes are stable:
 
 ## Install the agent skill
 
+Read the bundled guide offline with `signoz-cli skills show`.
+
+### Inspect Skill installations
+
+```sh
+signoz-cli skills status --target codex --output json
+signoz-cli skills status --target claude --output json
+```
+
+`--target all` is the default. This read-only, offline command inspects the same
+managed global installation locations as `skills install`, honoring
+`CLAUDE_CONFIG_DIR`, and works without valid connection configuration. It does
+not call the service, open the credential store, create directories, or change
+files.
+
+Each result includes `bundledVersion`, `installedVersion` (null when unknown),
+`changedFiles`, `missingFiles`, and `unreadableFiles`. Status is `current` when
+all managed bytes match, `missing` when SKILL.md is absent, `unreadable` when a
+managed path cannot be read as a regular file, and `different` for other changes
+or missing references. Even same-version edits are detected. Unmanaged files
+are outside this comparison and remain untouched.
+
+Exit 0 means inspection completed; scripts must inspect the result statuses.
+Review local customizations before an intended `skills install`, verify status
+again afterward, then reload the agent context. File alignment does not prove
+that the running agent loaded the new Skill. Doctor remains the connection and
+version overview; this command provides per-file installation detail.
+
+### Install for your agent
+
 ```sh
 # Install for both Codex and Claude Code (default)
 signoz-cli skills install
@@ -303,9 +351,9 @@ For agent-driven investigations, install the official SigNoz integration instead
 
 ```sh
 codex plugin marketplace add SigNoz/agent-skills
-signoz-mcp-setup <region>
-codex mcp login signoz
 ```
+
+In Codex, open `/plugins` and install `signoz` from the SigNoz marketplace. In that session, ask the `signoz-mcp-setup` Skill to configure your Cloud region (for example, `eu`) or your self-hosted MCP URL. For SigNoz Cloud or a self-hosted endpoint with OAuth enabled, authenticate from the terminal with `codex mcp login signoz`. [Official Codex setup](https://github.com/SigNoz/agent-skills#codex)
 
 In Claude Code, use `/plugin marketplace add SigNoz/agent-skills` followed by `/plugin install signoz@signoz-skills`.
 
@@ -352,32 +400,6 @@ Maintained by **dnvyrn**, with Codex and Claude available as AI collaborators. A
 
 For the informational `package` and `skill` rows, `pass` means the inspection
 completed; the message states whether an update or reload is needed.
-
-## Inspect Skill installations
-
-```sh
-signoz-cli skills status --target codex --output json
-signoz-cli skills status --target claude --output json
-```
-
-`--target all` is the default. This read-only, offline command inspects the same
-managed global installation locations as `skills install`, honoring
-`CLAUDE_CONFIG_DIR`, and works without valid connection configuration. It does
-not call the service, open the credential store, create directories, or change
-files.
-
-Each result includes `bundledVersion`, `installedVersion` (null when unknown),
-`changedFiles`, `missingFiles`, and `unreadableFiles`. Status is `current` when
-all managed bytes match, `missing` when SKILL.md is absent, `unreadable` when a
-managed path cannot be read as a regular file, and `different` for other changes
-or missing references. Even same-version edits are detected. Unmanaged files
-are outside this comparison and remain untouched.
-
-Exit 0 means inspection completed; scripts must inspect the result statuses.
-Review local customizations before an intended `skills install`, verify status
-again afterward, then reload the agent context. File alignment does not prove
-that the running agent loaded the new Skill. Doctor remains the connection and
-version overview; this command provides per-file installation detail.
 
 ## Draft and review log/trace queries
 
@@ -487,3 +509,19 @@ This is local; stdin (`--file -`) and atomic `--out` saving work as with validat
 Use a separate output file for before/after comparison. Review the result before
 server preview/run: nested timestamps, SQL literals, variables and interval/window
 compatibility are not rewritten or validated against the service.
+
+## Offline preview and file output
+
+Preview the request offline.
+
+```sh
+signoz-cli --dry-run logs search --limit 20 --out-file plan.json
+```
+
+With a configured connection, run the query and save its result.
+
+```sh
+signoz-cli logs search --limit 20 --out-file result.json
+```
+
+For Tab completion, see [Shell completion](#shell-completion).

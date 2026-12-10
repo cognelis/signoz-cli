@@ -8,15 +8,31 @@
 
 ## 快速开始
 
-使用 Node.js 18+ 安装。按提示输入 SigNoz 地址和 API Key。连接检查通过后，查询最近一小时内的日志，最多返回五条。
+使用 Node.js 18+ 安装。
 
 ```sh
 npm install -g @cognelis/signoz-cli
 signoz-cli --version
+```
+
+连接前可以先[生成离线请求计划](#离线预览与文件导出)，无需配置 profile 或凭据。
+
+按提示输入 SigNoz 地址和 API Key。连接检查通过后，查询最近一小时内的日志，最多返回五条。
+
+```sh
 signoz-cli init
 signoz-cli doctor --output json
 signoz-cli logs search --since 1h --limit 5
 ```
+
+### 脚本速查
+
+| 命令 | 脚本读取的结果 |
+| --- | --- |
+| `signoz-cli --version` | 仅包版本号。 |
+| `signoz-cli version --json` | 包版本号在 `.data.version`。 |
+| `signoz-cli profile list --json`、`signoz-cli config show --json` | 空配置的 `.data.current` 为 `null`，`.data.profiles` 为 `[]`。 |
+| `signoz-cli skills status --json` | 逐项读取 `.data[].status`。检查成功返回 0，其中仍可有 `missing` 项。 |
 
 ## 安装
 
@@ -76,6 +92,8 @@ signoz-cli doctor --output json
 ```
 
 `doctor` 依次检查 CLI 版本、连接配置、凭据、API 连通性及服务账号身份。检查报告使用 `pass`、`fail`、`skipped`。诊断失败时报告仍在 stdout，退出码表明失败类别。只需验证服务账号身份时用 `auth check`。
+
+检查失败时，`doctor --no-update-check --json --out-file report.json` 会保留原文件，诊断报告仍输出到 stdout。脚本应检查退出码，并读取 `.data` 中按顺序排列的检查项。
 
 ## 查询 SigNoz
 
@@ -258,6 +276,19 @@ signoz-cli completion elvish > signoz-cli.elv
 
 ## Agent Skill 和插件
 
+运行 `signoz-cli skills show` 可离线阅读随包指南。
+
+### 检查 Skill 和 CLI 版本
+
+```sh
+signoz-cli skills status --target codex --output json
+signoz-cli skills status --target claude --output json
+```
+
+`skills status` 默认检查两个 Agent 的全局目录，列出版本及改动、缺失、不可读的受管文件；不访问服务，退出 0 表示检查完成。先审阅本地定制，再运行 `skills install` 并重新加载 Agent。`doctor` 的 `package` 和 `skill` 行提供版本概览，`pass` 表示检查完成，具体更新建议在消息里。`--no-update-check` 跳过发布版本请求。`SIGNOZ_CLI_RELEASE_API` 可指向可信镜像，`SIGNOZ_CLI_SKILL` 表示 Agent 实际载入的版本。
+
+### 安装到目标 Agent
+
 ```sh
 # 默认安装到 Codex 和 Claude Code
 signoz-cli skills install
@@ -282,17 +313,32 @@ Claude Code：
 
 该 Skill 面向明确需要 CLI、shell 或 JSON 的任务。通用可观测性排障可使用 [SigNoz 官方 Agent Skills](https://github.com/SigNoz/agent-skills) 和 [MCP server](https://github.com/SigNoz/signoz-mcp-server)。
 
-### 检查 Skill 和 CLI 版本
+要在 Codex 中使用官方集成，先在终端添加插件市场。
 
 ```sh
-signoz-cli skills status --target codex --output json
-signoz-cli skills status --target claude --output json
+codex plugin marketplace add SigNoz/agent-skills
 ```
 
-`skills status` 默认检查两个 Agent 的全局目录，列出版本及改动、缺失、不可读的受管文件；不访问服务，退出 0 表示检查完成。先审阅本地定制，再运行 `skills install` 并重新加载 Agent。`doctor` 的 `package` 和 `skill` 行提供版本概览，`pass` 表示检查完成，具体更新建议在消息里。`--no-update-check` 跳过发布版本请求。`SIGNOZ_CLI_RELEASE_API` 可指向可信镜像，`SIGNOZ_CLI_SKILL` 表示 Agent 实际载入的版本。
+在 Codex 中打开 `/plugins`，从 SigNoz 市场安装 `signoz`。在该会话中请 `signoz-mcp-setup` Skill 配置你的云区域（如 `eu`）或自托管 MCP 地址。使用 SigNoz Cloud 或启用 OAuth 的自托管服务时，在终端运行 `codex mcp login signoz` 完成认证。[官方 Codex 安装说明](https://github.com/SigNoz/agent-skills#codex)
 
 ## 兼容性与维护
 
 告警历史需要 SigNoz 0.118+，告警规则需要 0.120+，指标用量需要 0.131+。Cost Meter 默认查询七天，最小步长为一小时。支持自托管 HTTP 地址和反向代理路径，HTTPS 会验证证书。日志和链路可能包含个人信息或密钥，保存为 CI 产物前请先检查。
 
 [API 覆盖范围](docs/research/2026-07-23-tui-and-signoz-api-coverage.md) · [变更记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [发布指南](docs/releasing.md) · [贡献者](CONTRIBUTORS.md)
+
+## 离线预览与文件导出
+
+离线生成请求计划。
+
+```sh
+signoz-cli --dry-run logs search --limit 20 --out-file plan.json
+```
+
+配置连接后，执行实际查询并保存结果。
+
+```sh
+signoz-cli logs search --limit 20 --out-file result.json
+```
+
+Tab 补全配置见[Shell 补全](#shell-补全)。
