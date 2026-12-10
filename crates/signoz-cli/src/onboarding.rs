@@ -98,6 +98,15 @@ pub async fn run_init(
     let mut config = ConfigFile::load(config_path).map_err(AppError::config)?;
     prompt_io(cliclack::intro("SigNoz CLI setup"))?;
 
+    use crate::args::Language;
+    config.language = prompt_io(
+        cliclack::select("Completion language / 补全语言")
+            .item(Language::En, "English", "")
+            .item(Language::Zh, "中文", "")
+            .initial_value(config.language)
+            .interact(),
+    )?;
+
     let mut draft = prompt_setup(&config, selected_profile, explicit_url)?;
     let verification = loop {
         let spinner = cliclack::spinner();
@@ -139,25 +148,11 @@ pub async fn run_init(
         }
     };
 
-    let skills = match draft.skill_target.target() {
-        Some(target) => {
-            let spinner = cliclack::spinner();
-            spinner.start("Installing SigNoz Skills for coding agents");
-            match skill_install::install(target) {
-                Ok(results) => {
-                    spinner.stop("Coding-agent Skills installed");
-                    results
-                }
-                Err(error) => {
-                    spinner.error("Skill installation failed");
-                    return Err(AppError::config(error));
-                }
-            }
-        }
-        None => Vec::new(),
-    };
-
-    persist_setup(&mut config, config_path, store, &draft)?;
+    let (skills, warnings) = finish_setup(
+        || persist_setup(&mut config, config_path, store, &draft),
+        draft.skill_target.target(),
+        skill_install::install,
+    )?;
     let mut doctor = DoctorReport::new(env!("CARGO_PKG_VERSION"));
     doctor.configuration_passed();
     doctor.credentials_passed("the API key you entered");
@@ -180,6 +175,7 @@ pub async fn run_init(
         .expect("setup results contain only serializable values"),
         meta: Meta {
             profile: config.current_profile,
+            warnings,
             status: Some(verification.status),
             request_id: verification.request_id,
             elapsed_ms: Some(verification.elapsed_ms),
@@ -189,15 +185,45 @@ pub async fn run_init(
     })
 }
 
+/// Commit the verified profile before beginning any optional Skill writes.
+fn finish_setup(
+    save: impl FnOnce() -> Result<(), AppError>,
+    target: Option<SkillTarget>,
+    install: impl FnOnce(SkillTarget) -> Result<Vec<InstallResult>, String>,
+) -> Result<(Vec<InstallResult>, Vec<String>), AppError> {
+    save()?;
+    let Some(target) = target else {
+        return Ok((Vec::new(), Vec::new()));
+    };
+    match install(target) {
+        Ok(files) => Ok((files, Vec::new())),
+        Err(error) => {
+            let name = match target {
+                SkillTarget::Codex => "codex",
+                SkillTarget::Claude => "claude",
+                SkillTarget::All => "all",
+            };
+            Ok((
+                Vec::new(),
+                vec![format!(
+                    "Profile saved. Skill installation failed: {error}. Retry with `signoz-cli skills install --target {name}`."
+                )],
+            ))
+        }
+    }
+}
+
 pub async fn run_login(
-    selected_profile: Option<&str>,
+    cli: &crate::args::Cli,
     api_key_stdin: bool,
     no_verify: bool,
-    timeout_seconds: u64,
-    output: OutputFormat,
     config: &ConfigFile,
+    config_path: &Path,
     store: &dyn CredentialStore,
 ) -> Result<DispatchResult, AppError> {
+    let selected_profile = cli.profile.as_deref();
+    let timeout_seconds = cli.timeout;
+    let output = cli.output;
     let interactive = interactive_terminal();
     let profile = select_login_profile(config, selected_profile, interactive)?;
     let profile_config = config
@@ -270,9 +296,19 @@ pub async fn run_login(
         )
     };
 
-    store
-        .set(&profile, api_key.expose_secret())
-        .map_err(AppError::config)?;
+    let mut next = config.clone();
+    next.profiles
+        .get_mut(&profile)
+        .expect("selected profile")
+        .key_saved = Some(true);
+    crate::credential_migration::save_login(
+        &mut next,
+        config_path,
+        store,
+        &profile,
+        api_key.expose_secret(),
+    )
+    .map_err(AppError::config)?;
 
     let mut meta = Meta {
         profile: Some(profile.clone()),
@@ -374,7 +410,12 @@ fn prompt_profile(config: &ConfigFile, selected_profile: Option<&str>) -> Result
         if config.profiles.contains_key(name) {
             return Ok(name.to_owned());
         }
-        validate_profile_name(name).map_err(AppError::validation)?;
+        if config.profiles.contains_key(name) {
+            validate_profile_name(name)
+        } else {
+            crate::config::validate_new_profile_name(name)
+        }
+        .map_err(AppError::validation)?;
         return Ok(name.to_owned());
     }
 
@@ -400,7 +441,7 @@ fn prompt_profile(config: &ConfigFile, selected_profile: Option<&str>) -> Result
         ProfileChoice::Create => prompt_io(
             cliclack::input("Profile name")
                 .default_input("default")
-                .validate(|value: &String| validate_profile_name(value))
+                .validate(|value: &String| crate::config::validate_new_profile_name(value))
                 .interact(),
         ),
     }
@@ -417,18 +458,13 @@ fn select_login_profile(
     if let Some(name) = &config.current_profile {
         return Ok(name.clone());
     }
-    if config.profiles.len() == 1 {
-        return Ok(config.profiles.keys().next().expect("one profile").clone());
-    }
     if config.profiles.is_empty() {
         return Err(AppError::config("no profiles are configured")
             .with_hint("Run `signoz-cli init` or `signoz-cli profile add <name> --url <url>`"));
     }
     if !interactive {
-        return Err(
-            AppError::config("multiple profiles exist and none is selected")
-                .with_hint("Pass `--profile <name>` or run `signoz-cli profile use <name>`"),
-        );
+        return Err(AppError::config("no current profile is selected")
+            .with_hint("Pass `--profile <name>` or run `signoz-cli profile use <name>`"));
     }
 
     let mut prompt = cliclack::select("Which profile should receive the API key?");
@@ -466,33 +502,23 @@ fn persist_setup(
     store: &dyn CredentialStore,
     draft: &SetupDraft,
 ) -> Result<(), AppError> {
-    let previous_config = config.clone();
-    let previous_key = store.get(&draft.profile).map_err(AppError::config)?;
-    config
-        .upsert_profile(&draft.profile, &draft.url)
+    let mut next = config.clone();
+    next.upsert_profile(&draft.profile, &draft.url)
         .map_err(AppError::validation)?;
-    config
-        .use_profile(&draft.profile)
-        .map_err(AppError::config)?;
-    store
-        .set(&draft.profile, draft.api_key.expose_secret())
-        .map_err(AppError::config)?;
-
-    if let Err(save_error) = config.save(config_path) {
-        *config = previous_config;
-        let rollback = match previous_key {
-            Some(previous) => store.set(&draft.profile, &previous),
-            None => store.delete(&draft.profile),
-        };
-        return Err(AppError::config(match rollback {
-            Ok(()) => format!(
-                "failed to save configuration; credential change was rolled back: {save_error}"
-            ),
-            Err(rollback_error) => format!(
-                "failed to save configuration ({save_error}) and failed to restore the previous credential ({rollback_error})"
-            ),
-        }));
-    }
+    next.use_profile(&draft.profile).map_err(AppError::config)?;
+    next.profiles
+        .get_mut(&draft.profile)
+        .expect("setup profile")
+        .key_saved = Some(true);
+    crate::credential_migration::save_login(
+        &mut next,
+        config_path,
+        store,
+        &draft.profile,
+        draft.api_key.expose_secret(),
+    )
+    .map_err(AppError::config)?;
+    *config = next;
     Ok(())
 }
 
@@ -521,7 +547,7 @@ pub fn confirm_plaintext_store() -> Result<(), AppError> {
     }
 }
 
-fn interactive_terminal() -> bool {
+pub(crate) fn interactive_terminal() -> bool {
     io::stdin().is_terminal() && io::stdout().is_terminal() && io::stderr().is_terminal()
 }
 
@@ -667,5 +693,30 @@ mod tests {
         let oversized = vec![b'x'; 64 * 1024 + 1];
         let error = read_api_key(&mut io::Cursor::new(oversized)).unwrap_err();
         assert!(error.message.contains("exceeds"));
+    }
+    #[test]
+    fn init_saves_before_optional_install_and_reports_an_independent_retry() {
+        let aborted = finish_setup(
+            || Err(AppError::config("failed to persist")),
+            Some(SkillTarget::All),
+            |_| panic!("must not install before the profile commits"),
+        );
+        assert!(aborted.is_err());
+        let saved = std::cell::Cell::new(false);
+        let (files, warnings) = finish_setup(
+            || {
+                saved.set(true);
+                Ok(())
+            },
+            Some(SkillTarget::Claude),
+            |_| {
+                assert!(saved.get());
+                Err("fixture denied write".into())
+            },
+        )
+        .unwrap();
+        assert!(files.is_empty());
+        assert!(warnings[0].contains("Profile saved"));
+        assert!(warnings[0].contains("skills install --target claude"));
     }
 }

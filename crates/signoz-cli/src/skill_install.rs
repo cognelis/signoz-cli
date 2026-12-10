@@ -10,7 +10,8 @@ use tempfile::NamedTempFile;
 
 use crate::args::SkillTarget;
 
-const SKILL: &[u8] = include_bytes!(concat!(
+const SKILL: &[u8] = MARKDOWN.as_bytes();
+pub(crate) const MARKDOWN: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../plugins/signoz-cli/skills/signoz-cli/SKILL.md"
 ));
@@ -37,6 +38,9 @@ pub enum InstallStatus {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallResult {
+    pub skill: &'static str,
+    pub bundled_version: &'static str,
+    pub installed_version: &'static str,
     pub agent: Agent,
     pub path: String,
     pub status: InstallStatus,
@@ -73,7 +77,11 @@ pub fn install(target: SkillTarget) -> Result<Vec<InstallResult>, String> {
 }
 
 pub fn status(target: SkillTarget) -> Result<Vec<StatusResult>, String> {
-    Ok(environment_targets(target)?
+    Ok(inspect_targets(&environment_targets(target)?))
+}
+
+fn inspect_targets(targets: &[InstallTarget]) -> Vec<StatusResult> {
+    targets
         .iter()
         .map(|target| {
             let files: Vec<_> = target
@@ -84,7 +92,7 @@ pub fn status(target: SkillTarget) -> Result<Vec<StatusResult>, String> {
                 .collect();
             inspect_skill(target.agent, "signoz-cli", &target.directory, &files)
         })
-        .collect())
+        .collect()
 }
 
 fn environment_targets(target: SkillTarget) -> Result<Vec<InstallTarget>, String> {
@@ -151,18 +159,33 @@ fn claude_target(home: &Path, claude_config: Option<&Path>) -> InstallTarget {
 }
 
 fn install_targets(targets: &[InstallTarget]) -> Result<Vec<InstallResult>, String> {
+    for skill in inspect_targets(targets) {
+        if let Some(relative) = skill.unreadable_files.first() {
+            let path = Path::new(&skill.path).join(relative);
+            return Err(format!(
+                "failed to read managed Skill file {}",
+                path.display()
+            ));
+        }
+    }
     targets.iter().map(install_target).collect()
 }
 
 fn install_target(target: &InstallTarget) -> Result<InstallResult, String> {
     let managed_files = target.agent.managed_files();
     let skill_path = target.directory.join("SKILL.md");
-    let skill_was_present = path_exists(&skill_path)?;
+    let skill_was_present = skill_path
+        .try_exists()
+        .map_err(|e| path_error("inspect", &skill_path, &e))?;
     let mut changes = Vec::new();
 
     for managed_file in managed_files {
         let path = target.directory.join(managed_file.relative_path);
-        match fs::read(&path) {
+        match read_managed(
+            &target.directory,
+            managed_file.relative_path,
+            managed_file.contents.len(),
+        ) {
             Ok(existing) if existing == managed_file.contents => {}
             Ok(_) => changes.push((path, managed_file.contents)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -174,6 +197,9 @@ fn install_target(target: &InstallTarget) -> Result<InstallResult, String> {
 
     if changes.is_empty() {
         return Ok(InstallResult {
+            bundled_version: env!("CARGO_PKG_VERSION"),
+            installed_version: env!("CARGO_PKG_VERSION"),
+            skill: "signoz-cli",
             agent: target.agent,
             path: target.directory.to_string_lossy().into_owned(),
             status: InstallStatus::Unchanged,
@@ -193,6 +219,9 @@ fn install_target(target: &InstallTarget) -> Result<InstallResult, String> {
     }
 
     Ok(InstallResult {
+        bundled_version: env!("CARGO_PKG_VERSION"),
+        installed_version: env!("CARGO_PKG_VERSION"),
+        skill: "signoz-cli",
         agent: target.agent,
         path: target.directory.to_string_lossy().into_owned(),
         status: if skill_was_present {
@@ -203,12 +232,30 @@ fn install_target(target: &InstallTarget) -> Result<InstallResult, String> {
     })
 }
 
-fn path_exists(path: &Path) -> Result<bool, String> {
-    match fs::metadata(path) {
-        Ok(_) => Ok(true),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(path_error("inspect", path, &error)),
+/// Treat the selected agent's skills root as the base. Below it, only ordinary
+/// directories and regular files are managed, including when repairing a partial install.
+fn read_managed(directory: &Path, relative: &str, expected_len: usize) -> std::io::Result<Vec<u8>> {
+    let mut path = directory.to_owned();
+    for part in Path::new(relative).components() {
+        if !fs::symlink_metadata(&path)?.file_type().is_dir() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "managed Skill parent is not a directory",
+            ));
+        }
+        path.push(part);
     }
+    if !fs::symlink_metadata(&path)?.file_type().is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "managed Skill entry is not a regular file",
+        ));
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(expected_len as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), String> {
@@ -253,10 +300,7 @@ impl Agent {
 }
 
 pub(crate) fn bundled_skills() -> Vec<(&'static str, &'static str)> {
-    vec![(
-        "signoz-cli",
-        std::str::from_utf8(SKILL).expect("bundled Skill is UTF-8"),
-    )]
+    vec![("signoz-cli", MARKDOWN)]
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -300,21 +344,7 @@ fn inspect_skill(
         unreadable_files: Vec::new(),
     };
     for &(relative, expected) in files {
-        let path = directory.join(relative);
-        let contents = fs::metadata(&path).and_then(|metadata| {
-            if !metadata.is_file() {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::InvalidData,
-                    "not a regular file",
-                ));
-            }
-            // One extra byte detects larger edited files without reading unbounded content.
-            let mut bytes = Vec::new();
-            fs::File::open(&path)?
-                .take(expected.len() as u64 + 1)
-                .read_to_end(&mut bytes)?;
-            Ok(bytes)
-        });
+        let contents = read_managed(directory, relative, expected.len());
         match contents {
             Ok(bytes) => {
                 if relative == "SKILL.md" {
@@ -458,8 +488,11 @@ mod tests {
         assert_eq!(value[1]["agent"], "claude");
         assert_eq!(value[1]["path"].as_str(), targets[1].directory.to_str());
         assert_eq!(value[1]["status"], "installed");
-        assert_eq!(value[0].as_object().unwrap().len(), 3);
-        assert_eq!(value[1].as_object().unwrap().len(), 3);
+        for row in value.as_array().unwrap() {
+            assert_eq!(row["skill"], "signoz-cli");
+            assert_eq!(row["bundledVersion"], env!("CARGO_PKG_VERSION"));
+            assert_eq!(row["installedVersion"], row["bundledVersion"]);
+        }
     }
 
     #[cfg(unix)]

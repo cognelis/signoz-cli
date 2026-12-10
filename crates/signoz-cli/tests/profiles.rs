@@ -103,8 +103,11 @@ fn profile_descriptions_are_stored_listed_and_cleared() {
         .success()
     );
     let listed = json(&run(&["profile", "list"]))["data"].clone();
-    assert_eq!(listed["prod"]["description"], "Production observability");
-    assert!(listed["test"].get("description").is_none());
+    assert_eq!(
+        listed["profiles"][0]["description"],
+        "Production observability"
+    );
+    assert!(listed["profiles"][1].get("description").is_none());
 
     // A description alone keeps the URL, so the saved API key is not cleared.
     let output = run(&[
@@ -145,7 +148,10 @@ fn profile_descriptions_are_stored_listed_and_cleared() {
 fn credential_store_choice_keeps_api_keys_where_configured() {
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("config.toml");
-    let credentials = directory.path().join("credentials.toml");
+    let credentials = signoz_cli::config::FileStore::beside(&config)
+        .unwrap()
+        .path()
+        .to_owned();
     let command = || {
         let mut command = Command::cargo_bin("signoz-cli").unwrap();
         command
@@ -256,4 +262,126 @@ fn credential_store_choice_keeps_api_keys_where_configured() {
             .unwrap()
             .contains("file-secret")
     );
+}
+
+#[test]
+fn concurrent_writers_and_completion_use_the_explicit_config() {
+    let directory = tempfile::tempdir().unwrap();
+    let alternate = directory.path().join("chosen config.toml");
+    let fallback = directory.path().join("default.toml");
+    std::fs::write(
+        &alternate,
+        "language = \"zh\"\n[profiles._legacy]\nurl = \"https://legacy.example.com\"\n",
+    )
+    .unwrap();
+    let cli = || {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_signoz-cli"));
+        cmd.env("SIGNOZ_CONFIG", &fallback)
+            .env("SIGNOZ_CLI_CREDENTIAL_STORE", "file");
+        cmd
+    };
+    let children: Vec<_> = (0..8)
+        .map(|i| {
+            cli()
+                .args([
+                    "profile",
+                    "add",
+                    &format!("qa.{i}"),
+                    "--url",
+                    "https://qa.example.com",
+                    "--config-file",
+                ])
+                .arg(&alternate)
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    for mut child in children {
+        assert!(child.wait().unwrap().success());
+    }
+    let result = cli()
+        .arg("--config-file")
+        .arg(&alternate)
+        .args(["profile", "--json"])
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    let output: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(output["data"]["profiles"].as_array().unwrap().len(), 9);
+    assert_eq!(output["data"]["current"], Value::Null);
+    let profiles = cli()
+        .args(["__complete-profiles", "--config-file"])
+        .arg(&alternate)
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8(profiles.stdout).unwrap().lines().count(),
+        9
+    );
+    let language = cli()
+        .args(["__complete-language", "--config-file"])
+        .arg(&alternate)
+        .output()
+        .unwrap();
+    assert_eq!(language.stdout, b"zh\n");
+    assert!(!fallback.exists());
+}
+
+#[test]
+fn retained_sources_work_through_login_and_logout_after_switching_defaults() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("config.toml");
+    let credentials = signoz_cli::config::FileStore::beside(&config)
+        .unwrap()
+        .path()
+        .to_owned();
+    let run = |arguments: &[&str], stdin: Option<&str>, initial: bool| {
+        let mut cmd = Command::cargo_bin("signoz-cli").unwrap();
+        cmd.env("SIGNOZ_CONFIG", &config)
+            .env_remove("SIGNOZ_CLI_CREDENTIAL_STORE")
+            .env_remove("SIGNOZ_API_KEY")
+            .args(arguments);
+
+        if initial {
+            cmd.env("SIGNOZ_CLI_CREDENTIAL_STORE", "file");
+        }
+        if let Some(lines) = stdin {
+            cmd.write_stdin(lines);
+        }
+        cmd.assert().success();
+    };
+    for name in ["one", "two"] {
+        run(
+            &["profile", "add", name, "--url", "https://example.invalid"],
+            None,
+            true,
+        );
+        run(
+            &[
+                "--profile",
+                name,
+                "auth",
+                "login",
+                "--api-key-stdin",
+                "--no-verify",
+            ],
+            Some("fake-private-credential\n"),
+            true,
+        );
+    }
+
+    run(
+        &["config", "set", "credential-store", "keychain"],
+        None,
+        false,
+    );
+    let settings = std::fs::read_to_string(&config).unwrap();
+    assert!(settings.contains("credential_sources") && !settings.contains("fake-private"));
+    run(&["--profile", "one", "auth", "logout"], None, false);
+    let saved = std::fs::read_to_string(&credentials)
+        .unwrap()
+        .parse::<toml::Table>()
+        .unwrap();
+    assert!(!saved.contains_key("one") && saved.contains_key("two"));
 }

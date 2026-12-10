@@ -93,8 +93,8 @@ fn zsh_script_includes_command_tree_enums_aliases_and_file_hints() {
         );
     }
     for expected in [
-        "(auto json table)",
-        "(all codex claude)",
+        r#"auto\:"Choose automatically""#,
+        r#"all\:"Codex and Claude Code""#,
         "(meter)",
         "_files",
     ] {
@@ -256,5 +256,62 @@ printf '%s\n' "${COMPREPLY[@]}"
             candidates.lines().any(|line| line == expected),
             "expected {expected}, received {candidates:?}"
         );
+    }
+}
+
+#[test]
+fn zsh_profile_completion_reads_only_local_names() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("test.toml");
+    std::fs::write(
+        &config,
+        r#"[profiles.staging]
+url = "https://example.invalid"
+"#,
+    )
+    .unwrap();
+    Command::cargo_bin("signoz-cli")
+        .unwrap()
+        .env("SIGNOZ_CONFIG", &config)
+        .arg("__complete-profiles")
+        .assert()
+        .success()
+        .stdout("staging\n")
+        .stderr("");
+    let script = signoz_cli::completion::generate(Shell::Zsh);
+    assert!(
+        script
+            .lines()
+            .any(|line| line.contains("--profile=") && line.contains("_saved_profiles"))
+    );
+    assert!(!script.contains("__CLI_SAVED_PROFILE"));
+}
+
+#[test]
+fn completion_language_defaults_to_english_and_can_be_changed_offline() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config.json");
+    let run = |args: &[&str]| {
+        let mut cmd = Command::cargo_bin("signoz-cli").unwrap();
+        cmd.env("SIGNOZ_CONFIG", &config)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    for (language, label) in [
+        ("en", "Show command help"),
+        ("zh", "显示命令帮助"),
+        ("en", "Show command help"),
+    ] {
+        let result = run(&["completion", "zsh"]);
+        assert!(result.status.success());
+        assert!(
+            String::from_utf8(result.stdout)
+                .unwrap()
+                .contains(&format!("help:{label}"))
+        );
+        let next = if language == "en" { "zh" } else { "en" };
+        assert!(run(&["config", "set", "language", next]).status.success());
+        assert!(!run(&["config", "set", "language", "xx"]).status.success());
     }
 }

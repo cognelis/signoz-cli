@@ -3,6 +3,44 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
 
+/// Clap propagates global options down the command tree. Repetition across two
+/// different command levels must produce the same error as repetition at one level.
+pub fn validate_global_flags() -> Result<(), clap::Error> {
+    use clap::CommandFactory;
+    use std::collections::HashSet;
+
+    let command = Cli::command();
+    let mut seen = HashSet::new();
+    for argument in std::env::args_os().skip(1).take_while(|arg| arg != "--") {
+        let argument = argument.to_string_lossy();
+        let Some(option) = argument.strip_prefix("--") else {
+            continue;
+        };
+        let name = option.split('=').next().unwrap_or(option);
+        let Some(flag) = command.get_arguments().find(|flag| {
+            flag.is_global_set()
+                && (flag.get_long() == Some(name)
+                    || flag
+                        .get_all_aliases()
+                        .is_some_and(|aliases| aliases.contains(&name)))
+        }) else {
+            continue;
+        };
+        let canonical = if flag.get_long() == Some("json") {
+            "output"
+        } else {
+            flag.get_id().as_str()
+        };
+        if !seen.insert(canonical) {
+            return Err(clap::Error::raw(
+                clap::error::ErrorKind::ArgumentConflict,
+                format!("option '--{name}' conflicts with an earlier option"),
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[derive(Clone, Debug, Parser)]
 #[command(
     name = "signoz-cli",
@@ -10,8 +48,11 @@ use serde::{Deserialize, Serialize};
     about = "Query SigNoz from the command line"
 )]
 pub struct Cli {
+    /// Use a specific configuration file.
+    #[arg(long, global = true, value_name = "PATH", value_hint = clap::ValueHint::FilePath)]
+    pub config_file: Option<PathBuf>,
     /// Select a saved environment.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, value_parser = clap::builder::NonEmptyStringValueParser::new())]
     pub profile: Option<String>,
     /// Override the instance URL.
     #[arg(long, global = true)]
@@ -21,8 +62,23 @@ pub struct Cli {
     /// Auto uses a human-readable display on a terminal and JSON when stdout is redirected.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     pub output: OutputFormat,
+    /// Select JSON output.
+    #[arg(long, global = true, conflicts_with = "output")]
+    pub json: bool,
+    /// Save successful output atomically.
+    #[arg(long, global = true, value_hint = clap::ValueHint::FilePath)]
+    pub out_file: Option<PathBuf>,
+    /// Preview a data request offline.
+    #[arg(long, global = true)]
+    pub dry_run: bool,
     /// Set the request timeout in seconds.
-    #[arg(long, global = true, default_value_t = 60)]
+    #[arg(
+        long,
+        visible_alias = "timeout-seconds",
+        value_parser = clap::value_parser!(u64).range(1..),
+        global = true,
+        default_value_t = 60
+    )]
     pub timeout: u64,
     /// Print JSON data only.
     ///
@@ -40,7 +96,9 @@ pub struct Cli {
 pub enum OutputFormat {
     Auto,
     Json,
+    #[value(alias = "text")]
     Table,
+    Raw,
 }
 
 #[derive(Clone, Debug, Subcommand)]
@@ -51,7 +109,7 @@ pub enum Command {
     ///
     /// Print a shell completion script to stdout (always shell code, never a JSON envelope).
     #[command(
-        after_help = "zsh, current session:\n  autoload -Uz compinit && compinit\n  source <(signoz-cli completion zsh)\n\nRegenerate saved scripts after upgrading the CLI. Completion covers commands, options, enum values, and file paths; profile names and remote resources are not dynamically queried."
+        after_help = "zsh, current session:\n  autoload -Uz compinit && compinit\n  source <(signoz-cli completion zsh)\n\nRegenerate saved scripts after upgrading the CLI. Completion covers commands, options, enum values, and file paths; zsh also completes saved local profile names."
     )]
     Completion {
         #[arg(value_enum)]
@@ -77,6 +135,7 @@ pub enum Command {
         command: ConfigCommand,
     },
     /// Manage coding-agent skills.
+    #[command(visible_alias = "skill")]
     Skills {
         #[command(subcommand)]
         command: SkillsCommand,
@@ -89,7 +148,7 @@ pub enum Command {
     /// Manage SigNoz environments.
     Profile {
         #[command(subcommand)]
-        command: ProfileCommand,
+        command: Option<ProfileCommand>,
     },
     /// Explore and query metrics.
     Metrics {
@@ -172,6 +231,8 @@ pub enum Command {
 
 #[derive(Clone, Debug, Subcommand)]
 pub enum SkillsCommand {
+    /// Print the bundled Skill as Markdown, offline.
+    Show,
     /// Inspect installed Skill files.
     Status {
         /// Choose which agent installations to inspect.
@@ -196,6 +257,8 @@ pub enum SkillTarget {
 
 #[derive(Clone, Debug, Subcommand)]
 pub enum AuthCommand {
+    /// Show the local credential source.
+    Status,
     /// Store an API key.
     Login {
         /// Read the API key from stdin.
@@ -241,7 +304,7 @@ pub enum ProfileCommand {
         #[arg(long)]
         description: Option<String>,
     },
-    /// List saved environments.
+    /// List saved profiles.
     List,
     /// Show an environment.
     Show { name: Option<String> },
@@ -253,6 +316,8 @@ pub enum ProfileCommand {
 
 #[derive(Clone, Debug, Subcommand)]
 pub enum ConfigCommand {
+    /// Set the default environment.
+    Use { name: String },
     /// Show the config file path.
     ///
     /// Print the operating-system configuration file path.
@@ -265,19 +330,30 @@ pub enum ConfigCommand {
     ///
     /// `credential-store keychain|security|file` chooses where API keys are kept; SIGNOZ_CLI_CREDENTIAL_STORE overrides it.
     Set {
-        key: ConfigKey,
-        value: CredentialBackend,
-        /// Move stored API keys to the new store.
-        #[arg(long)]
+        #[command(subcommand)]
+        setting: ConfigSetting,
+        /// Move stored credentials to the new store.
+        #[arg(long, global = true)]
         migrate: bool,
     },
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, ValueEnum)]
-#[serde(rename_all = "kebab-case")]
-pub enum ConfigKey {
-    /// Where API keys are kept.
-    CredentialStore,
+#[derive(Clone, Debug, Subcommand)]
+pub enum ConfigSetting {
+    /// Set the default profile.
+    DefaultProfile { name: String },
+    /// Set the completion language.
+    Language { value: Language },
+    /// Choose the credential store.
+    CredentialStore { value: CredentialBackend },
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Zh,
 }
 
 /// Where API keys are kept.

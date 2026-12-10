@@ -10,7 +10,11 @@ repository.workspace = true
 name = "signoz-cli"
 path = "src/main.rs"
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dependencies]
+ring.workspace = true
 chrono.workspace = true
 cliclack.workspace = true
 clap.workspace = true

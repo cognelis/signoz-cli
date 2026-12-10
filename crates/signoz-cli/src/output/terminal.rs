@@ -34,11 +34,16 @@ pub(super) fn write(
         shortened: false,
     };
     if command == "profile.list"
-        && let Some(profiles) = data.as_object()
+        && let Some(profiles) = data.get("profiles").and_then(Value::as_array)
     {
-        renderer.profiles(profiles, current_profile)?;
+        renderer.profiles(
+            profiles,
+            data.get("current")
+                .and_then(Value::as_str)
+                .or(current_profile),
+        )?;
     } else if command == "config.show"
-        && let Some(profiles) = data.get("profiles").and_then(Value::as_object)
+        && let Some(profiles) = data.get("profiles").and_then(Value::as_array)
     {
         let mut details = data
             .as_object()
@@ -47,10 +52,7 @@ pub(super) fn write(
         details.remove("profiles");
         renderer.value(&Value::Object(details), 0, false)?;
         renderer.heading("Profiles", 0)?;
-        renderer.profiles(
-            profiles,
-            data.get("current_profile").and_then(Value::as_str),
-        )?;
+        renderer.profiles(profiles, data.get("current").and_then(Value::as_str))?;
     } else {
         renderer.value(response_payload(data), 0, false)?;
     }
@@ -89,8 +91,9 @@ struct Renderer<'a, W> {
 }
 
 impl<W: Write> Renderer<'_, W> {
-    fn profiles(&mut self, profiles: &Map<String, Value>, current: Option<&str>) -> io::Result<()> {
-        let rows: Vec<Value> = profiles.iter().map(|(name, profile)| {
+    fn profiles(&mut self, profiles: &[Value], current: Option<&str>) -> io::Result<()> {
+        let rows: Vec<Value> = profiles.iter().map(|profile| {
+            let name = profile["name"].as_str().unwrap_or_default();
             let mut row = json!({"current": if current == Some(name) { "*" } else { "" }, "name": name, "url": profile.get("url").unwrap_or(&Value::Null)});
             // The column appears only once some profile is described.
             if let Some(description) = profile.get("description") {

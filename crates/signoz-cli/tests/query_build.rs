@@ -545,3 +545,32 @@ async fn retimes_a_saved_query_without_changing_its_specification() {
         121000
     );
 }
+
+#[test]
+fn saves_offline_plans_without_credentials_and_preserves_output_on_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("plan.json");
+    let config = dir.path().join("broken.toml");
+    std::fs::write(&config, "[").unwrap();
+    let mut cmd = Command::cargo_bin("signoz-cli").unwrap();
+    cmd.env("SIGNOZ_CONFIG", &config)
+        .args(["--raw", "--dry-run", "--out-file"])
+        .arg(&file)
+        .args(["logs", "search", "--limit", "3"])
+        .assert()
+        .success()
+        .stdout("");
+    let original = std::fs::read(&file).unwrap();
+    let plan: Value = serde_json::from_slice(&original).unwrap();
+    assert_eq!(plan["executed"], false);
+    assert_eq!(plan["requests"][0]["method"], "POST");
+    Command::cargo_bin("signoz-cli")
+        .unwrap()
+        .env("SIGNOZ_CONFIG", &config)
+        .args(["--dry-run", "--out-file"])
+        .arg(&file)
+        .args(["profile", "remove", "example"])
+        .assert()
+        .failure();
+    assert_eq!(std::fs::read(file).unwrap(), original);
+}

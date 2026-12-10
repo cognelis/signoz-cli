@@ -88,6 +88,46 @@ enum Prepared {
 }
 
 pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
+    if cli.dry_run {
+        let (name, requests, follow_up) = match prepare_remote(&cli.command, Utc::now())? {
+            Prepared::Operation(name, op) => (name, vec![op], None),
+            Prepared::MetricUsage(metric) => (
+                "metrics.usage",
+                vec![
+                    Operation::metric_dashboards(&metric),
+                    Operation::metric_alerts(&metric),
+                ],
+                None,
+            ),
+            Prepared::MetricQuery {
+                name,
+                window,
+                source,
+                ..
+            } => (
+                "metrics.query",
+                vec![Operation::metrics_search(
+                    &name,
+                    window.start_ms,
+                    window.end_ms,
+                    source.as_deref(),
+                )],
+                Some("The final query depends on the metric metadata returned by this request."),
+            ),
+            Prepared::Local(_) => unreachable!(),
+        };
+        let requests: Vec<_> = requests.iter().map(Operation::request_plan).collect();
+        let mut plan = json!({"executed": false, "requests": requests});
+        if let Some(note) = follow_up {
+            plan["followUp"] = json!(note);
+        }
+        return Ok(DispatchResult {
+            command: format!("{name}.plan"),
+            data: plan,
+            meta: Meta::default(),
+            failure_code: None,
+        });
+    }
     if let Command::Query {
         command: QueryCommand::Retime { file, time, out },
     } = &cli.command
@@ -164,7 +204,10 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
     if let Command::Completion { shell } = &cli.command {
         return Ok(DispatchResult {
             command: "completion".into(),
-            data: Value::String(crate::completion::generate(*shell)),
+            data: Value::String(crate::completion::generate_for(
+                *shell,
+                cli.config_file.as_deref(),
+            )),
             meta: Meta::default(),
             failure_code: None,
         });
@@ -194,7 +237,7 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
         command: ConfigCommand::Path,
     } = &cli.command
     {
-        let path = config_path()?;
+        let path = config_path(cli.config_file.as_deref())?;
         return Ok(DispatchResult {
             command: "config.path".into(),
             data: json!({"path": path.to_string_lossy()}),
@@ -203,7 +246,11 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
         });
     }
     if matches!(&cli.command, Command::Init) {
-        let path = config_path()?;
+        let path = config_path(cli.config_file.as_deref())?;
+        let _config_lock = crate::onboarding::interactive_terminal()
+            .then(|| crate::config::lock_config(&path))
+            .transpose()
+            .map_err(AppError::config)?;
         let store = credential_store_for(&ConfigFile::load(&path).unwrap_or_default(), &path)?;
         return crate::onboarding::run_init(
             cli.profile.as_deref(),
@@ -216,6 +263,7 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
     }
     if let Command::Skills { command } = &cli.command {
         let (name, data) = match command {
+            SkillsCommand::Show => ("skills.show", json!(crate::skill_install::MARKDOWN)),
             SkillsCommand::Install { target } => (
                 "skills.install",
                 serde_json::to_value(
@@ -239,14 +287,99 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
         });
     }
     let now = Utc::now();
-    let path = config_path()?;
+    let path = config_path(cli.config_file.as_deref())?;
+    let _config_lock = if matches!(
+        &cli.command,
+        Command::Config {
+            command: ConfigCommand::Use { .. } | ConfigCommand::Set { .. }
+        } | Command::Profile {
+            command: Some(
+                ProfileCommand::Add { .. }
+                    | ProfileCommand::Update { .. }
+                    | ProfileCommand::Remove { .. }
+                    | ProfileCommand::Use { .. }
+            )
+        } | Command::Auth {
+            command: AuthCommand::Login { .. } | AuthCommand::Logout
+        }
+    ) {
+        Some(crate::config::lock_config(&path).map_err(AppError::config)?)
+    } else {
+        None
+    };
     let mut config = ConfigFile::load(&path).map_err(AppError::config)?;
+    if matches!(
+        cli.command,
+        Command::Auth {
+            command: AuthCommand::Status
+        }
+    ) {
+        let target = config
+            .resolve_target(cli.url.as_deref(), cli.profile.as_deref())
+            .map_err(AppError::config)?;
+        let source = if std::env::var_os("SIGNOZ_API_KEY").is_some() {
+            "environment"
+        } else if target.profile.is_some() {
+            "profile"
+        } else {
+            "none"
+        };
+        return Ok(DispatchResult {
+            command: "auth.status".into(),
+            data: json!({"profile": target.profile, "credentialSource": source, "verified": false}),
+            meta: Meta::default(),
+            failure_code: None,
+        });
+    }
+    if let Command::Config {
+        command:
+            ConfigCommand::Set {
+                setting: ConfigSetting::Language { value },
+                migrate,
+            },
+    } = &cli.command
+    {
+        if *migrate {
+            return Err(AppError::validation(
+                "--migrate applies only to credential-store",
+            ));
+        }
+        config.language = *value;
+        config.save(&path).map_err(AppError::config)?;
+        return Ok(DispatchResult {
+            command: "config.set".into(),
+            data: json!({"key": "language", "value": value}),
+            meta: Meta::default(),
+            failure_code: None,
+        });
+    }
+    if let Command::Config {
+        command:
+            ConfigCommand::Set {
+                setting: ConfigSetting::DefaultProfile { name },
+                migrate,
+            },
+    } = &cli.command
+    {
+        if *migrate {
+            return Err(AppError::validation(
+                "--migrate applies only to credential-store",
+            ));
+        }
+        config.use_profile(name).map_err(AppError::config)?;
+        config.save(&path).map_err(AppError::config)?;
+        return Ok(DispatchResult {
+            command: "config.set".into(),
+            data: json!({"key":"default-profile","value":name}),
+            meta: Meta::default(),
+            failure_code: None,
+        });
+    }
     // Handled before the current store opens, so an unusable setting can still be changed.
     if let Command::Config {
         command:
             ConfigCommand::Set {
-                key: ConfigKey::CredentialStore,
-                value,
+                setting: ConfigSetting::CredentialStore { value },
                 migrate,
             },
     } = &cli.command
@@ -262,12 +395,11 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
     } = &cli.command
     {
         return crate::onboarding::run_login(
-            cli.profile.as_deref(),
+            cli,
             *api_key_stdin,
             *no_verify,
-            cli.timeout,
-            cli.output,
             &config,
+            &path,
             &store,
         )
         .await;
@@ -414,7 +546,7 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
 async fn run_doctor(cli: &Cli) -> DispatchResult {
     let mut report = DoctorReport::new(env!("CARGO_PKG_VERSION"));
     let mut meta = Meta::default();
-    let path = match config_path() {
+    let path = match config_path(cli.config_file.as_deref()) {
         Ok(path) => path,
         Err(_) => {
             report.configuration_failed();
@@ -439,16 +571,17 @@ async fn run_doctor(cli: &Cli) -> DispatchResult {
     meta.profile = target.profile.clone();
 
     let key = std::env::var("SIGNOZ_API_KEY").ok();
-    let resolved = config.credential_backend().and_then(|backend| {
-        let store = open_credential_store(backend, &path)?;
-        let source = match key {
-            Some(_) => "SIGNOZ_API_KEY",
-            None => credential_store_label(backend),
-        };
-        config
-            .resolve_credentials(target, key.as_deref(), &store)
-            .map(|connection| (connection, source))
-    });
+    let resolved =
+        crate::credential_migration::RoutedStore::new(&config, &path).and_then(|store| {
+            let backend = store.backend(target.profile.as_deref().unwrap_or_default());
+            let source = match key {
+                Some(_) => "SIGNOZ_API_KEY",
+                None => credential_store_label(backend),
+            };
+            config
+                .resolve_credentials(target, key.as_deref(), &store)
+                .map(|connection| (connection, source))
+        });
     let (connection, source) = match resolved {
         Ok(resolved) => resolved,
         Err(_) => {
@@ -521,8 +654,9 @@ fn credential_store_for(
     config: &ConfigFile,
     path: &Path,
 ) -> Result<Box<dyn CredentialStore>, AppError> {
-    let backend = config.credential_backend().map_err(AppError::config)?;
-    open_credential_store(backend, path).map_err(AppError::config)
+    crate::credential_migration::RoutedStore::new(config, path)
+        .map(|store| Box::new(store) as Box<dyn CredentialStore>)
+        .map_err(AppError::config)
 }
 
 /// Choose where API keys are kept and, with `migrate`, move the stored ones there.
@@ -533,49 +667,17 @@ fn set_credential_store(
     path: &Path,
 ) -> Result<DispatchResult, AppError> {
     let previous = config.credential_store.unwrap_or_default();
-    let next_store = open_credential_store(backend, path).map_err(AppError::config)?;
     if backend == CredentialBackend::File && previous != CredentialBackend::File {
         crate::onboarding::confirm_plaintext_store()?;
     }
-    // The keychain and `security` read and write the same login keychain entries.
-    let keychain = |backend| {
-        matches!(
-            backend,
-            CredentialBackend::Keychain | CredentialBackend::Security
-        )
-    };
-    let same_entries = backend == previous || (keychain(backend) && keychain(previous));
-    let mut warnings = Vec::new();
-    let mut migration = None;
-    if !same_entries {
-        if migrate {
-            let previous_store = open_credential_store(previous, path).map_err(AppError::config)?;
-            let moved = config
-                .migrate_credentials(&previous_store, &next_store)
-                .map_err(AppError::config)?;
-            migration = Some((moved, previous_store));
-        } else if !config.profiles.is_empty() {
-            warnings.push(format!(
-                "{} profile(s) keep API keys in {}; run again with --migrate to move them, or run auth login again",
-                config.profiles.len(),
-                credential_store_label(previous)
-            ));
-        }
-    }
-    config.credential_store = Some(backend);
-    config.save(path).map_err(AppError::config)?;
-    let mut data = json!({"key": ConfigKey::CredentialStore, "value": backend});
-    if let Some((moved, previous_store)) = migration {
-        // Only now that the config file points at the new store is the old copy removed.
-        for name in &moved.remove_from_previous {
-            if let Err(error) = previous_store.delete(name) {
-                warnings.push(format!(
-                    "could not remove the API key of '{name}' from {}: {error}",
-                    credential_store_label(previous)
-                ));
-            }
-        }
-        data["migration"] = serde_json::to_value(&moved).expect("migration counts serialize");
+    let (migration, mut warnings) =
+        crate::credential_migration::change(config, path, backend, migrate, |source| {
+            open_credential_store(source, path)
+        })
+        .map_err(AppError::config)?;
+    let mut data = json!({"key":"credential-store","value":backend,"credentialStore":backend,"migrated":migration.moved});
+    if migrate {
+        data["migration"] = serde_json::to_value(&migration).expect("migration counts serialize");
     }
     if backend == CredentialBackend::Security && previous == CredentialBackend::Keychain {
         warnings.push(
@@ -664,15 +766,19 @@ fn prepare(
         Command::Init => unreachable!("init is dispatched before command preparation"),
         Command::Doctor { .. } => unreachable!("doctor is dispatched before command preparation"),
         Command::Config { command } => match command {
+            ConfigCommand::Use { name } => {
+                config.use_profile(name).map_err(AppError::config)?;
+                config.save(config_path).map_err(AppError::config)?;
+                local(
+                    "config.use",
+                    json!({"current": name, "currentProfile": name}),
+                )
+            }
             ConfigCommand::Path => local(
                 "config.path",
                 json!({"path": config_path.to_string_lossy()}),
             ),
-            ConfigCommand::Show => local(
-                "config.show",
-                serde_json::to_value(config)
-                    .map_err(|error| AppError::config(error.to_string()))?,
-            ),
+            ConfigCommand::Show => local("config.show", config_view(config)?),
             ConfigCommand::Set { .. } => {
                 unreachable!("config set is dispatched before command preparation")
             }
@@ -681,6 +787,7 @@ fn prepare(
             unreachable!("skills are dispatched before command preparation")
         }
         Command::Auth { command } => match command {
+            AuthCommand::Status => unreachable!("auth status is handled before opening the store"),
             AuthCommand::Check => Ok(Prepared::Operation("auth.check", Operation::auth_me())),
             AuthCommand::Login { .. } => {
                 unreachable!("auth login is dispatched before command preparation")
@@ -690,11 +797,23 @@ fn prepare(
                     .map(str::to_owned)
                     .or_else(|| config.current_profile.clone())
                     .ok_or_else(|| AppError::config("select a profile before auth logout"))?;
+                if !config.profiles.contains_key(&profile) {
+                    return Err(AppError::config(format!(
+                        "profile '{profile}' does not exist"
+                    )));
+                }
                 store.delete(&profile).map_err(AppError::config)?;
+                config
+                    .profiles
+                    .get_mut(&profile)
+                    .expect("selected profile")
+                    .key_saved = Some(false);
+                config.credential_sources.remove(&profile);
+                config.save(config_path).map_err(AppError::config)?;
                 local("auth.logout", json!({"profile": profile, "removed": true}))
             }
         },
-        Command::Profile { command } => match command {
+        Command::Profile { command } => match command.as_ref().unwrap_or(&ProfileCommand::List) {
             ProfileCommand::Add {
                 name,
                 url,
@@ -734,9 +853,7 @@ fn prepare(
                     Some(url) => config.update_profile(name, url, store)?,
                     None if config.profiles.contains_key(name) => false,
                     None => {
-                        return Err(AppError::validation(format!(
-                            "profile '{name}' does not exist"
-                        )));
+                        return Err(AppError::config(format!("profile '{name}' does not exist")));
                     }
                 };
                 let profile = config.profiles.get_mut(name).expect("the profile exists");
@@ -763,8 +880,7 @@ fn prepare(
             }
             ProfileCommand::List => Ok(Prepared::Local(DispatchResult {
                 command: "profile.list".into(),
-                data: serde_json::to_value(&config.profiles)
-                    .map_err(|error| AppError::config(error.to_string()))?,
+                data: profile_list(config),
                 meta: Meta {
                     profile: config.current_profile.clone(),
                     ..Meta::default()
@@ -789,7 +905,10 @@ fn prepare(
             ProfileCommand::Use { name } => {
                 config.use_profile(name).map_err(AppError::config)?;
                 config.save(config_path).map_err(AppError::config)?;
-                local("profile.use", json!({"currentProfile": name}))
+                local(
+                    "profile.use",
+                    json!({"current": name, "currentProfile": name}),
+                )
             }
             ProfileCommand::Remove { name } => {
                 config
@@ -799,6 +918,12 @@ fn prepare(
                 local("profile.remove", json!({"name": name, "removed": true}))
             }
         },
+        command => prepare_remote(command, now),
+    }
+}
+
+fn prepare_remote(command: &Command, now: DateTime<Utc>) -> Result<Prepared, AppError> {
+    match command {
         Command::Metrics { command } => match command {
             MetricsCommand::List {
                 search,
@@ -1244,9 +1369,9 @@ fn prepare(
         Command::Query { command } => match command {
             QueryCommand::Build { .. }
             | QueryCommand::Validate { .. }
-            | QueryCommand::Retime { .. } => {
-                unreachable!("local query commands are handled before connection preparation")
-            }
+            | QueryCommand::Retime { .. } => Err(AppError::validation(
+                "this query command already runs offline",
+            )),
             QueryCommand::Run { file } => {
                 let body = read_query_body(file)?;
                 operation("query.run", Operation::query_raw(body))
@@ -1256,6 +1381,7 @@ fn prepare(
                 operation("query.preview", Operation::query_preview(body, *explain))
             }
         },
+        _ => Err(AppError::validation("--dry-run requires a data command")),
     }
 }
 
@@ -1269,6 +1395,22 @@ fn local(command: &str, data: Value) -> Result<Prepared, AppError> {
 }
 
 /// A profile's name, URL, and description; API keys never live in a profile.
+fn profile_list(config: &ConfigFile) -> Value {
+    let profiles: Vec<_> = config
+        .profiles
+        .iter()
+        .map(|(name, profile)| profile_value(name, &profile.url, profile.description.as_deref()))
+        .collect();
+    json!({ "current": config.current_profile, "profiles": profiles })
+}
+
+fn config_view(config: &ConfigFile) -> Result<Value, AppError> {
+    let mut view = profile_list(config);
+    view["language"] = json!(config.language);
+    view["credentialStore"] = json!(config.credential_backend().map_err(AppError::config)?);
+    Ok(view)
+}
+
 fn profile_value(name: &str, url: &str, description: Option<&str>) -> Value {
     let mut value = json!({"name": name, "url": url});
     if let Some(text) = description {
@@ -2058,7 +2200,10 @@ fn validate_query_builder_v5(body: &mut Value) -> Result<(), AppError> {
     Ok(())
 }
 
-fn config_path() -> Result<PathBuf, AppError> {
+pub(crate) fn config_path(explicit: Option<&Path>) -> Result<PathBuf, AppError> {
+    if let Some(path) = explicit {
+        return Ok(path.to_owned());
+    }
     std::env::var_os("SIGNOZ_CONFIG")
         .map(PathBuf::from)
         .map(Ok)
@@ -2161,11 +2306,11 @@ mod tests {
             .unwrap();
         config.save(&path).unwrap();
         let command = Command::Profile {
-            command: ProfileCommand::Update {
+            command: Some(ProfileCommand::Update {
                 name: "prod".into(),
                 url: Some("https://new.example.com/".into()),
                 description: None,
-            },
+            }),
         };
         for changed in [true, false] {
             let Prepared::Local(result) =

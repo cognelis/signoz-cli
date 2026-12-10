@@ -60,6 +60,11 @@ impl Operation {
         self
     }
 
+    /// Describe the request before an origin or credentials are applied.
+    pub fn request_plan(&self) -> Value {
+        serde_json::json!({"method": self.method.as_str(), "path": self.path, "query": self.query, "body": self.body})
+    }
+
     pub fn path(&self) -> &str {
         &self.path
     }

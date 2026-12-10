@@ -1,10 +1,17 @@
 ---
-version: 0.9.2
+version: 0.14.0
 name: signoz-cli
 description: Query SigNoz observability data with the signoz-cli executable - logs, traces, metrics, services, exceptions, alerts, rules, dashboards, and infrastructure across named profiles such as test and prod. Use it for SigNoz investigations and whenever the user asks for the CLI, a shell command, CI, or JSON output; when the SigNoz MCP server is configured, prefer its tools.
 ---
 
 # SigNoz CLI
+
+Read the bundled instructions offline with `signoz-cli skill show`. Inspect standalone installations with `signoz-cli skill status`; use `skill install` when a refresh is intended.
+
+
+For scripted profile selection, read `data.current` and match `data.profiles[].name` in `profile list --json`. An unset current profile requires an explicit selection when a command needs a connection.
+
+When working with `--config-file PATH`, use that same path for login, data operations, and logout. After moving the config or upgrading an old custom config that shared credentials, ask the user to run `auth login` for the affected profile. Legacy shared entries are not proof of ownership.
 
 ## Choose the next step
 
@@ -14,6 +21,10 @@ description: Query SigNoz observability data with the signoz-cli executable - lo
 - **After an intended refresh:** run `skills status` again, then reload the agent context. `current` proves managed file contents match this CLI's bundle; it does not prove the agent has loaded them.
 
 `skills status` reports `current`, `different`, `missing` (no SKILL.md), or `unreadable`. It returns installed and bundled versions, paths, and relative file lists without printing file contents. Exit 0 means inspection completed, even if files differ; inspect `data[].status` for alignment.
+
+Repair an intended installation with `skills install --target codex` or `--target claude`, and check the same target again. The installer updates bundled files and preserves unrelated files. An unreadable managed path, symbolic link, or non-regular file needs the user's attention before a repair. The install receipt identifies the Skill, agent, path, bundled version, and installed version. A second identical installation reports `unchanged`.
+
+Changing the default credential store preserves existing account references. To move credentials, use `config set credential-store STORE --migrate` when the user requests it. Read `data.migrated` and `meta.warnings`, and repeat the same command if source cleanup is pending. Do not print or manually copy credential contents.
 
 ## Draft a log or trace investigation before connecting
 
@@ -133,7 +144,7 @@ For a non-interactive persistent setup, use `profile add`, `profile use`, and a 
 
 Never add an API key to a command-line flag. The CLI deliberately provides no `--api-key` option. Do not persist the key in repository files.
 
-Saved API keys live in the credential store chosen with `signoz-cli config set credential-store <store>`: `keychain` (the default operating-system keyring), `security` (macOS only, the same login keychain read through `/usr/bin/security`), or `file` (`credentials.toml` beside the config file, owner-only but plain text). On macOS the default store asks again for every rebuilt or upgraded binary. If the user keeps being asked to approve keychain access, suggest `signoz-cli config set credential-store security --migrate`: each key then asks once (choose Always Allow), and upgrades do not ask again. `--migrate` moves the keys of existing profiles; without it they stay in the old store until `auth login` runs again. Switching to `file` needs confirmation in the user's own terminal, and `SIGNOZ_CLI_CREDENTIAL_STORE` overrides the setting; never set it yourself.
+Saved API keys live in the credential store chosen with `signoz-cli config set credential-store <store>`: `keychain` (the default operating-system keyring), `security` (macOS only, the same login keychain read through `/usr/bin/security`), or `file` (`credentials.toml` beside the config file, owner-only but plain text). On macOS the default store asks again for every rebuilt or upgraded binary. If the user keeps being asked to approve keychain access, suggest `signoz-cli config set credential-store security --migrate`: each key then asks once (choose Always Allow), and upgrades do not ask again. `--migrate` moves the keys of existing profiles; without it already-saved accounts keep their original store. Switching to `file` needs confirmation in the user's own terminal, and `SIGNOZ_CLI_CREDENTIAL_STORE` overrides the setting; never set it yourself.
 
 ## Select an environment
 
@@ -287,3 +298,7 @@ Before retaining logs or traces as a CI artifact, warn that telemetry can contai
 When reviewing a customized Skill, distinguish its declared version from file alignment. A YAML comment after the version does not change that version. Check the file differences with `signoz-cli skills status` before an intended refresh.
 
 A nested `data` field in dashboard or query details belongs to the record. Use the JSON result to inspect its full path.
+
+Preview a data request locally with `signoz-cli --dry-run logs search --limit 20`. Add `--out-file PATH` to save the plan or the live result. Metric queries preview their metadata lookup; the final aggregation depends on the response. The existing query preview command contacts the server unless --dry-run is present.
+
+Completion descriptions default to English. Choose English or Chinese during `signoz-cli init`, or run `signoz-cli config set language zh` later. Use `en` to switch back and `signoz-cli config show` to see the setting. The language applies to all profiles in this CLI.

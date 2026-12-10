@@ -137,7 +137,7 @@ fn narrow_displays_use_record_details_without_dropping_columns() {
 
 #[test]
 fn profiles_and_configuration_have_names_and_current_environment() {
-    let profiles = json!({"prod": {"url": "https://prod.example.com"}, "test": {"url": "https://test.example.com"}});
+    let profiles = json!({"current":"prod","profiles":[{"name":"prod","url": "https://prod.example.com"}, {"name":"test","url": "https://test.example.com"}]});
     let (output, shortened) = render("profile.list", &profiles, 100);
     assert!(output.lines().next().unwrap().starts_with("current"));
     assert!(
@@ -148,12 +148,8 @@ fn profiles_and_configuration_have_names_and_current_environment() {
     assert!(output.contains("https://test.example.com"));
     assert!(!shortened);
 
-    let (output, shortened) = render(
-        "config.show",
-        &json!({"current_profile": "prod", "profiles": profiles}),
-        100,
-    );
-    assert!(output.contains("current_profile: prod"));
+    let (output, shortened) = render("config.show", &profiles, 100);
+    assert!(output.contains("current: prod"));
     assert!(output.contains("Profiles:"));
     assert!(output.contains("https://prod.example.com"));
     assert!(!shortened);

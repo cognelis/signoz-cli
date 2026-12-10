@@ -1,6 +1,6 @@
 {
   "name": "signoz-cli",
-  "version": "0.9.2",
+  "version": "0.14.0",
   "description": "Use the Rust SigNoz CLI safely in shell, CI, and JSON automation workflows.",
   "author": {
     "name": "dnvyrn"

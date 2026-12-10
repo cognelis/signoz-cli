@@ -27,6 +27,25 @@ signoz-cli doctor --output json
 signoz-cli logs search --since 1h --limit 5
 ```
 
+## Everyday CLI commands
+
+| Task | Commands |
+|---|---|
+| Get help or the version | `help`, `help profile`, `version`, `--version` |
+| Set up and diagnose | `init`, `doctor` |
+| Manage a profile | `profile add/update/list/show/use/remove` |
+| Check authentication | `auth status` inspects local settings. `auth check` verifies identity with the service. Use `auth login/logout` to manage the saved credential. |
+| Inspect configuration | `config path`, `config show`, `config use NAME`, `config set` (settings vary by CLI) |
+| Read or maintain the Agent Skill | `skill show` prints bundled Markdown. `skill status/install --target codex\|claude\|all` inspects or refreshes installed copies. The plural `skills` works too. |
+
+Prefix each command with `signoz-cli`. For example, `signoz-cli skill show` works before login. Use `signoz-cli profile list --output json` in a script and `signoz-cli completion zsh` for shell completion.
+
+`--config-file PATH` selects a configuration file for this invocation, overriding `SIGNOZ_CONFIG`. Scripts can read `data.current` and iterate over `data.profiles[]` from either `profile list` or `config show`. Each row has a `name`. Select the default with `config set default-profile NAME`. New names start with an ASCII letter or digit and accept letters, digits, periods, underscores and hyphens up to 64 characters.
+
+After verification, `init` saves the profile first. If optional Skill installation fails, the profile stays active and the result gives the target-specific retry command.
+
+Use `--json` for the JSON envelope, `--output text` for the terminal view, `--raw` or `--output raw` for the payload, and `--timeout-seconds N` for the timeout in seconds. `--out-file PATH` creates missing directories and atomically replaces the destination. Completion scripts and Skill Markdown are written as plain text.
+
 ### Scripting quick reference
 
 | Command | Result to read |
@@ -61,33 +80,27 @@ and trusted publishing.
 
 ## Shell completion
 
-Generate completion scripts for zsh, bash, fish, PowerShell, or elvish from the
-same command definitions as the CLI. They cover subcommands, aliases, options,
+To keep zsh completion across sessions, save the generated function in a user-owned directory:
+
+```zsh
+mkdir -p ~/.zsh/completions && signoz-cli completion zsh --out-file ~/.zsh/completions/_signoz-cli
+```
+
+If this directory is new to your `fpath`, add this line to `${ZDOTDIR:-$HOME}/.zshrc` before the existing `compinit` call or the framework that runs it:
+
+```zsh
+fpath=(~/.zsh/completions $fpath)
+```
+
+If your startup file does not initialize completion yet, add `autoload -Uz compinit && compinit` immediately after that line. Open a new zsh, type `signoz-cli profile li` and press Tab to complete `list`. If a cached setup misses the new function, run `autoload -Uz compinit && compinit` once in that shell. Regenerate the file after upgrading the CLI.
+
+For the current zsh session only, run `autoload -Uz compinit && compinit`, then `source <(signoz-cli completion zsh)`. The CLI also generates completion for bash, fish, powershell and elvish.
+
+Completion descriptions default to English. Choose English or Chinese during `signoz-cli init`, or run `signoz-cli config set language zh` later. Use `en` to switch back and `signoz-cli config show` to see the setting. The language applies to all profiles in this CLI.
+
+The generated scripts use the CLI command definitions. They cover subcommands, aliases, options,
 declared enum values (such as `--output`), and query `--file` paths. Generation
 requires no configuration, API key, or SigNoz connection.
-
-For the current zsh session:
-
-```zsh
-autoload -Uz compinit && compinit
-source <(signoz-cli completion zsh)
-```
-
-For persistent zsh completion, save the script in a user-owned directory:
-
-```zsh
-mkdir -p ~/.zfunc
-signoz-cli completion zsh > ~/.zfunc/_signoz-cli
-```
-
-Add `~/.zfunc` to `fpath` **before** the existing `compinit` call in `~/.zshrc`:
-
-```zsh
-fpath=("$HOME/.zfunc" $fpath)
-autoload -Uz compinit && compinit
-```
-
-Start a new shell after configuring it. Other shell examples:
 
 ```sh
 # bash, current session
@@ -98,13 +111,12 @@ signoz-cli completion powershell > signoz-cli.ps1
 signoz-cli completion elvish > signoz-cli.elv
 ```
 
-Saved scripts are static: regenerate them after upgrading the CLI. Profile names,
-metric names, and remote resources are not dynamically queried when pressing Tab.
+In zsh, Tab reads saved profile names locally.
 Menu candidates use short descriptions; detailed explanations remain available
 through `--help`. After regenerating a saved zsh script, source that file again
 in the current shell or start a new shell to replace its previously loaded functions.
 Arbitrary filters and other free-form values do not gain semantic completion.
-`completion` always writes shell code to stdout, even with `--output json` or
+Without `--out-file`, `completion` writes shell code to stdout, even with `--output json` or
 `--raw`; it must not be parsed as a JSON response. Run `signoz-cli completion --help`
 for supported shells and a quick zsh setup example.
 
@@ -168,7 +180,9 @@ Changing an instance address with `profile update <name> --url <url>` clears its
 signoz-cli config set credential-store security --migrate
 ```
 
-`--migrate` copies the keys of existing profiles to the new store and removes them from the old one once the config file is saved; without it, profiles keep their keys in the old store until `auth login` runs again. `SIGNOZ_CLI_CREDENTIAL_STORE` overrides the setting for one shell or CI job, and `doctor` reports where the key came from.
+Changing `credential-store` selects the default for new profiles. Existing accounts retain their saved backend until moved with `--migrate`. A migration reads each destination credential back, saves all new references together, and then removes the old entries. If source cleanup is pending, rerun the same command with `--migrate`. The receipt includes `data.credentialStore` and `data.migrated`. The credential-store environment override applies to accounts without a saved source.
+
+The operating-system default config keeps the existing keychain service and `credentials.toml`. A custom config selected with `--config-file` or `SIGNOZ_CONFIG` has its own keychain service and a private, path-specific credentials file beside it. Two configs in one directory can use the same profile name independently. A copied, renamed, or moved config gets a separate credential namespace. After upgrading a custom config that used the formerly shared store, run `signoz-cli --config-file PATH --profile NAME auth login` for each profile containing a secret. Existing shared entries are left intact. Unix file reads require a regular file owned by the current user with no group or other permissions. Symbolic links are rejected.
 
 ## Diagnose a connection
 
@@ -511,6 +525,8 @@ server preview/run: nested timestamps, SQL literals, variables and interval/wind
 compatibility are not rewritten or validated against the service.
 
 ## Offline preview and file output
+
+Metric queries preview their metadata lookup; the final aggregation depends on the response. The existing query preview command contacts the server unless --dry-run is present.
 
 Preview the request offline.
 

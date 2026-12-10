@@ -4,12 +4,14 @@ resolver = "2"
 
 [workspace.package]
 authors = ["dnvyrn"]
-version = "0.9.2"
+version = "0.14.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/cognelis/signoz-cli"
 
 [workspace.dependencies]
+ring = "0.17"
+rustix = { version = "1", features = ["fs", "process"] }
 assert_cmd = "2"
 chrono = { version = "0.4", features = ["serde"] }
 cliclack = "0.5.5"

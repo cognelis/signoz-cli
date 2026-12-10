@@ -1,20 +1,64 @@
 use std::io::{self, Write};
 
-use clap::{Parser, error::ErrorKind};
+use clap::{CommandFactory, Parser, error::ErrorKind};
 use signoz_cli::args::{Cli, OutputFormat};
 use signoz_cli::dispatch;
 use signoz_cli::output::{emit_error, emit_success, exit_code, json_mode};
 
 #[tokio::main]
 async fn main() {
-    let cli = match Cli::try_parse() {
+    let first = std::env::args_os().nth(1);
+    if matches!(
+        first.as_deref().and_then(std::ffi::OsStr::to_str),
+        Some("__complete-language" | "__complete-profiles")
+    ) {
+        #[derive(clap::Parser)]
+        struct CompletionOptions {
+            #[arg(long)]
+            config_file: Option<std::path::PathBuf>,
+        }
+        let options = <CompletionOptions as clap::Parser>::parse_from(std::env::args_os().skip(1));
+        let path = options.config_file.as_deref();
+        if first.as_deref() == Some(std::ffi::OsStr::new("__complete-language")) {
+            let lang = signoz_cli::completion::language_from(path);
+            println!(
+                "{}",
+                if lang == signoz_cli::args::Language::Zh {
+                    "zh"
+                } else {
+                    "en"
+                }
+            );
+        } else {
+            let mut out = io::stdout().lock();
+            for name in signoz_cli::completion::profiles_from(path) {
+                if writeln!(out, "{name}").is_err() {
+                    break;
+                }
+            }
+        }
+        return;
+    }
+    if std::env::args_os().len() == 1 {
+        let mut cmd = Cli::command();
+        let _ = cmd.print_long_help();
+        println!();
+        return;
+    }
+    if std::env::args_os().skip(1).eq(["-v"]) {
+        println!("{}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    let mut cli = match Cli::try_parse().and_then(|cli| {
+        signoz_cli::args::validate_global_flags()?;
+        Ok(cli)
+    }) {
         Ok(cli) => cli,
-        Err(error)
-            if matches!(
-                error.kind(),
-                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
-            ) =>
-        {
+        Err(error) if error.kind() == ErrorKind::DisplayVersion => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+        Err(error) if error.kind() == ErrorKind::DisplayHelp => {
             let _ = error.print();
             return;
         }
@@ -39,6 +83,10 @@ async fn main() {
             std::process::exit(2);
         }
     };
+    if cli.json || cli.output == OutputFormat::Raw {
+        cli.raw |= cli.output == OutputFormat::Raw;
+        cli.output = OutputFormat::Json;
+    }
     match dispatch::run(&cli).await {
         Ok(result) => {
             let failure_code = result.failure_code;
@@ -51,13 +99,26 @@ async fn main() {
                     result.meta.elapsed_ms.unwrap_or_default()
                 );
             }
-            if let Err(error) = emit_success(
-                cli.output,
-                cli.raw,
-                &result.command,
-                result.data,
-                result.meta,
-            ) && error.kind() != io::ErrorKind::BrokenPipe
+            if let Err(error) = (if let Some(path) = &cli.out_file
+                && failure_code.is_none()
+            {
+                signoz_cli::output::emit_file(
+                    path,
+                    cli.output,
+                    cli.raw,
+                    &result.command,
+                    result.data,
+                    result.meta,
+                )
+            } else {
+                emit_success(
+                    cli.output,
+                    cli.raw,
+                    &result.command,
+                    result.data,
+                    result.meta,
+                )
+            }) && error.kind() != io::ErrorKind::BrokenPipe
             {
                 emit_error(
                     cli.output,
@@ -88,6 +149,9 @@ async fn main() {
 }
 
 fn requested_output_format(arguments: &[String]) -> OutputFormat {
+    if arguments.iter().any(|arg| arg == "--json") {
+        return OutputFormat::Json;
+    }
     for (index, argument) in arguments.iter().enumerate() {
         let value = argument.strip_prefix("--output=").or_else(|| {
             (argument == "--output")
@@ -96,8 +160,8 @@ fn requested_output_format(arguments: &[String]) -> OutputFormat {
                 .map(String::as_str)
         });
         match value {
-            Some("json") => return OutputFormat::Json,
-            Some("table") => return OutputFormat::Table,
+            Some("json" | "raw") => return OutputFormat::Json,
+            Some("table" | "text") => return OutputFormat::Table,
             Some("auto") => return OutputFormat::Auto,
             _ => {}
         }

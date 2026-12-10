@@ -100,6 +100,33 @@ pub fn emit_success(
     output.flush()
 }
 
+pub fn emit_file(
+    path: &std::path::Path,
+    format: OutputFormat,
+    raw: bool,
+    command: &str,
+    data: Value,
+    meta: Meta,
+) -> io::Result<()> {
+    let parent = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or(std::path::Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let mut file = tempfile::NamedTempFile::new_in(parent)?;
+    write_success(
+        file.as_file_mut(),
+        &mut io::stderr().lock(),
+        format,
+        raw,
+        command,
+        data,
+        meta,
+    )?;
+    file.persist(path)?;
+    Ok(())
+}
+
 fn write_success(
     output: &mut impl Write,
     diagnostics: &mut impl Write,
@@ -109,19 +136,20 @@ fn write_success(
     data: Value,
     meta: Meta,
 ) -> io::Result<()> {
-    if command == "completion" {
-        let script = data.as_str().ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                "completion output must be a script",
-            )
-        })?;
+    if matches!(command, "completion" | "skills.show") {
+        let script = data
+            .as_str()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "expected text output"))?;
         return output.write_all(script.as_bytes());
     }
-    if raw {
+    if raw || format == OutputFormat::Raw {
+        for warning in &meta.warnings {
+            writeln!(diagnostics, "warning: {}", terminal::safe_text(warning))?;
+        }
         return write_json(output, &data);
     }
     match format {
+        OutputFormat::Raw => unreachable!("handled above"),
         OutputFormat::Json | OutputFormat::Auto => {
             write_json(output, &SuccessEnvelope::new(command, data, meta))
         }
@@ -319,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn json_keeps_its_envelope_and_raw_keeps_only_data_without_diagnostics() {
+    fn json_keeps_its_envelope_and_raw_sends_warnings_to_stderr() {
         for (format, raw) in [
             (OutputFormat::Json, false),
             (OutputFormat::Auto, false),
@@ -347,7 +375,14 @@ mod tests {
                 assert_eq!(value["meta"]["profile"], "prod");
                 assert_eq!(value["meta"]["hasMore"], true);
             }
-            assert!(diagnostics.is_empty());
+            assert_eq!(diagnostics.is_empty(), !raw);
+            if raw {
+                assert!(
+                    String::from_utf8(diagnostics)
+                        .unwrap()
+                        .contains("query reached its limit")
+                );
+            }
         }
     }
 

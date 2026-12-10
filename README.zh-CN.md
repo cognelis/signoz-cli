@@ -25,6 +25,25 @@ signoz-cli doctor --output json
 signoz-cli logs search --since 1h --limit 5
 ```
 
+## 日常管理命令
+
+| 用途 | 命令 |
+|---|---|
+| 查看帮助或版本 | `help`、`help profile`、`version`、`--version` |
+| 初次配置和诊断 | `init`、`doctor` |
+| 管理连接配置 | `profile add/update/list/show/use/remove` |
+| 管理认证 | `auth status` 查看本地凭据来源，`auth check` 向服务验证身份。用 `auth login/logout` 保存或移除登录。 |
+| 管理配置文件 | `config path`、`config show`、`config use NAME`、`config set`（可设置的项目因 CLI 而异） |
+| 阅读或维护 Agent Skill | `skill show` 输出内置 Markdown；`skill status/install --target codex\|claude\|all` 检查或更新已安装的副本。也可以用复数 `skills`。 |
+
+命令前加 `signoz-cli`。例如，首次登录前就能运行 `signoz-cli skill show`。脚本可用 `signoz-cli profile list --output json`，生成补全脚本可用 `signoz-cli completion zsh`。
+
+`--config-file PATH` 为本次调用指定配置文件，优先于 `SIGNOZ_CONFIG`。脚本可从 `profile list` 和 `config show` 的 `data.current` 读取当前 profile，从 `data.profiles[]` 逐项读取 `name`。使用 `config set default-profile NAME` 选择默认 profile。新名称以 ASCII 字母或数字开头，可含字母、数字、点、下划线和连字符，长度最多 64 个字符。
+
+验证通过后，`init` 会先保存并启用 profile；若可选的 Skill 安装失败，回执会给出对应目标的重试命令。
+
+使用 `--json` 输出 JSON 信封，`--output text` 输出终端视图，`--raw` 或 `--output raw` 输出数据本身，`--timeout-seconds N` 按秒指定超时。`--out-file PATH` 会创建父目录并原子替换目标。补全脚本和 Skill Markdown 始终写作纯文本。
+
 ### 脚本速查
 
 | 命令 | 脚本读取的结果 |
@@ -83,7 +102,9 @@ signoz-cli --profile prod doctor --output json
 signoz-cli config set credential-store security --migrate
 ```
 
-`--migrate` 可迁移已有 profile 的密钥；省略时已有密钥仍在旧存储中，直至重新登录。`SIGNOZ_CLI_CREDENTIAL_STORE` 可临时覆盖配置，`doctor` 会显示实际密钥来源。
+更改 `credential-store` 会为新 profile 设置默认后端。已有账号保留原存储引用，可加 `--migrate` 迁移。迁移会逐项读回新凭据，统一保存引用后才清理源端；若出现待清理提示，重新执行同一条带 `--migrate` 的命令。回执包含 `data.credentialStore` 和 `data.migrated`。尚无已保存来源的账号可使用环境变量指定存储后端。
+
+系统默认配置沿用既有的钥匙串服务和 `credentials.toml`。通过 `--config-file` 或 `SIGNOZ_CONFIG` 选择的自定义配置按完整路径隔离钥匙串和本地凭据文件，即使两个配置位于同目录且 profile 同名，也可分别登录和退出。复制、移动或重命名配置后会使用独立存储。升级前使用共享存储的自定义配置，需要逐个执行 `signoz-cli --config-file PATH --profile NAME auth login` 重新保存含密钥的账号。旧共享凭据保留原样。Unix 下仅读取当前用户拥有、组和其他用户均无权限的普通文件。符号链接会被拒绝。
 
 ## 连接诊断
 
@@ -249,21 +270,25 @@ signoz-cli --raw query retime --file incident.json --start '@1000' --end '@61000
 
 ## Shell 补全
 
-当前 zsh 会话可直接加载：
+要让新开的 zsh 都能用 Tab 补全，先把脚本保存到自己的补全目录：
 
 ```zsh
-autoload -Uz compinit && compinit
-source <(signoz-cli completion zsh)
+mkdir -p ~/.zsh/completions && signoz-cli completion zsh --out-file ~/.zsh/completions/_signoz-cli
 ```
 
-要持久化，可把生成的脚本放入已有的 `fpath` 目录。例如使用 `~/.zfunc`：
+如果这个目录还没加入 `fpath`，在 `${ZDOTDIR:-$HOME}/.zshrc` 里加入下面这行，放在已有的 `compinit` 或调用它的框架之前：
 
 ```zsh
-mkdir -p ~/.zfunc
-signoz-cli completion zsh > ~/.zfunc/_signoz-cli
+fpath=(~/.zsh/completions $fpath)
 ```
 
-若该目录尚未加入 `fpath`，应在现有 `compinit` 之前加入。升级后重新生成脚本并在当前 shell 加载，或启动新 shell。补全使用本地静态命令定义，不会查询远端的 profile、指标或其他资源。
+如果启动文件还没有初始化补全，就在下一行加上 `autoload -Uz compinit && compinit`。新开 zsh，输入 `signoz-cli profile li` 再按 Tab，应补全为 `list`。如果缓存漏掉了新脚本，在这个终端运行一次 `autoload -Uz compinit && compinit` 即可刷新。升级 CLI 后重新执行生成脚本的命令。
+
+只想在当前 zsh 临时使用时，执行 `autoload -Uz compinit && compinit`，再执行 `source <(signoz-cli completion zsh)`。也支持为 bash、fish、powershell 和 elvish 生成脚本。
+
+补全说明默认使用英文。在 `signoz-cli init` 中可以选择英文或中文，也可以随时运行 `signoz-cli config set language zh` 切换到中文。用 `en` 切回英文，用 `signoz-cli config show` 查看当前设置。该设置适用于此 CLI 的所有 profile。
+
+补全使用本地静态命令定义，不会查询远端的 profile、指标或其他资源。
 
 ```sh
 # 在当前 bash 会话中加载
@@ -328,6 +353,8 @@ codex plugin marketplace add SigNoz/agent-skills
 [API 覆盖范围](docs/research/2026-07-23-tui-and-signoz-api-coverage.md) · [变更记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [发布指南](docs/releasing.md) · [贡献者](CONTRIBUTORS.md)
 
 ## 离线预览与文件导出
+
+指标查询先预览元数据请求，最终聚合取决于返回的元数据。原有 query preview 默认仍会访问服务端，加 --dry-run 即可离线查看请求。
 
 离线生成请求计划。
 

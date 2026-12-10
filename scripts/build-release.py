@@ -69,7 +69,7 @@ def build(target: str, output: Path) -> None:
         environment.pop("SIGNOZ_API_KEY", None)
         environment["SIGNOZ_CONFIG"] = str(Path(temporary) / "empty.toml")
         actual = subprocess.check_output([str(executable), "--version"], env=environment, text=True).strip()
-        if actual != f"signoz-cli {version}":
+        if actual != version:
             raise ValueError(f"binary version mismatch: {actual}")
         result = subprocess.run([str(executable), "--output", "json", "logs", "search", "--since", "0h"], env=environment, capture_output=True, text=True)
     if result.returncode != 2 or result.stdout or json.loads(result.stderr)["error"]["code"] != "validation":

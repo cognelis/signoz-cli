@@ -64,12 +64,12 @@ fn skill_install_default_installs_codex_then_claude() {
             {
                 "agent": "codex",
                 "path": codex_target.display().to_string(),
-                "status": "installed"
+                "bundledVersion":env!("CARGO_PKG_VERSION"), "installedVersion":env!("CARGO_PKG_VERSION"), "skill":"signoz-cli", "status": "installed"
             },
             {
                 "agent": "claude",
                 "path": claude_target.display().to_string(),
-                "status": "installed"
+                "bundledVersion":env!("CARGO_PKG_VERSION"), "installedVersion":env!("CARGO_PKG_VERSION"), "skill":"signoz-cli", "status": "installed"
             }
         ])
     );
@@ -102,7 +102,7 @@ fn skill_install_codex_target_installs_only_codex() {
         json!([{
             "agent": "codex",
             "path": codex_target.display().to_string(),
-            "status": "installed"
+            "bundledVersion":env!("CARGO_PKG_VERSION"), "installedVersion":env!("CARGO_PKG_VERSION"), "skill":"signoz-cli", "status": "installed"
         }])
     );
     assert_eq!(
@@ -126,7 +126,7 @@ fn skill_install_claude_target_installs_only_claude() {
         json!([{
             "agent": "claude",
             "path": claude_target.display().to_string(),
-            "status": "installed"
+            "bundledVersion":env!("CARGO_PKG_VERSION"), "installedVersion":env!("CARGO_PKG_VERSION"), "skill":"signoz-cli", "status": "installed"
         }])
     );
     assert_eq!(

@@ -50,7 +50,11 @@ async fn log_display_is_readable_while_json_and_raw_retain_every_value() {
             assert!(stderr.contains("--output json for full values"));
             assert!(stderr.contains("Results: partial"));
         } else {
-            assert!(output.stderr.is_empty());
+            if options.contains(&"--raw") {
+                assert!(String::from_utf8_lossy(&output.stderr).contains("warning:"));
+            } else {
+                assert!(output.stderr.is_empty());
+            }
             let value: Value = serde_json::from_slice(&output.stdout).unwrap();
             let payload = if options.contains(&"--raw") {
                 &value
@@ -135,7 +139,10 @@ fn profile_tables_mark_the_default_and_config_uses_details() {
         );
         assert!(stdout.contains("https://test.example.com"));
         if command[0] == "config" {
-            assert!(stdout.contains("current_profile: prod"));
+            assert!(stdout.lines().any(|line| {
+                line.split_once(':')
+                    .is_some_and(|(key, value)| key.trim() == "current" && value.trim() == "prod")
+            }));
         }
     }
 }
@@ -186,7 +193,11 @@ async fn capped_query_reports_the_profile_and_warning_in_table_mode() {
             assert!(stderr.contains("no offset pagination"));
             assert!(!stderr.contains("continue with --offset"));
         } else {
-            assert!(output.stderr.is_empty());
+            if options.contains(&"--raw") {
+                assert!(String::from_utf8_lossy(&output.stderr).contains("warning:"));
+            } else {
+                assert!(output.stderr.is_empty());
+            }
             let value: Value = serde_json::from_slice(&output.stdout).unwrap();
             if options.contains(&"--raw") {
                 assert_eq!(
