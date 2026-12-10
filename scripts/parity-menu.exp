@@ -1,0 +1,31 @@
+# Capture the menu zsh actually paints; the Python checker verifies each token and description.
+log_user 0
+set timeout 12
+set stty_init "rows 160 columns 225"
+set cli [lindex $argv 0]
+set root $env(PARITY_MENU_DIR)
+spawn -noecho zsh -f
+match_max 500000
+send -- {PROMPT='parity> '; RPROMPT=''; HISTFILE=/dev/null; LISTMAX=0; fpath=("$PARITY_MENU_DIR/functions" $fpath); autoload -Uz compinit; compinit -i -D; bindkey '^I' list-choices; print ready-$ZSH_VERSION}
+send -- "\r"
+expect {
+  -re {ready-[0-9.]+\r\n} {}
+  timeout {puts stderr "zsh startup timed out";exit 1}
+}
+set queries [open "$root/contexts" r]
+foreach line [split [string trimright [read $queries] "\n"] "\n"] {
+  lassign [split $line "\t"] name suffix
+  send -- "$cli $suffix\t"
+  expect {
+    -re {\r\nparity> } {
+      set out [open "$root/menu-$name" w]
+      puts -nonewline $out $expect_out(buffer)
+      close $out
+    }
+    timeout {puts stderr "zsh menu timed out: $cli $name";exit 1}
+  }
+  send -- "\025"
+}
+close $queries
+send -- "\003exit\r"
+expect eof

@@ -1,0 +1,466 @@
+组别	场景	CLI	参数
+基础	none	signoz-cli	""
+基础	none	mongodb-cli	""
+基础	none	langfuse-cli	""
+基础	none	jira-cli	""
+基础	none	redys-cli	""
+基础	version_flag	signoz-cli	--version
+基础	version_flag	mongodb-cli	--version
+基础	version_flag	langfuse-cli	--version
+基础	version_flag	jira-cli	--version
+基础	version_flag	redys-cli	--version
+基础	V	signoz-cli	-V
+基础	V	mongodb-cli	-V
+基础	V	langfuse-cli	-V
+基础	V	jira-cli	-V
+基础	V	redys-cli	-V
+基础	v	signoz-cli	-v
+基础	v	mongodb-cli	-v
+基础	v	langfuse-cli	-v
+基础	v	jira-cli	-v
+基础	v	redys-cli	-v
+基础	version	signoz-cli	version
+基础	version	mongodb-cli	version
+基础	version	langfuse-cli	version
+基础	version	jira-cli	version
+基础	version	redys-cli	version
+基础	version_raw	signoz-cli	version --raw
+基础	version_raw	mongodb-cli	version --raw
+基础	version_raw	langfuse-cli	version --raw
+基础	version_raw	jira-cli	version --raw
+基础	version_raw	redys-cli	version --raw
+基础	help_verb	signoz-cli	help profile show
+基础	help_verb	mongodb-cli	help profile show
+基础	help_verb	langfuse-cli	help profile show
+基础	help_verb	jira-cli	help profile show
+基础	help_verb	redys-cli	help profile show
+基础	help_post	signoz-cli	profile show --help
+基础	help_post	mongodb-cli	profile show --help
+基础	help_post	langfuse-cli	profile show --help
+基础	help_post	jira-cli	profile show --help
+基础	help_post	redys-cli	profile show --help
+基础	group	signoz-cli	profile
+基础	group	mongodb-cli	profile
+基础	group	langfuse-cli	profile
+基础	group	jira-cli	profile
+基础	group	redys-cli	profile
+基础	cfg	signoz-cli	config show
+基础	cfg	mongodb-cli	config show
+基础	cfg	langfuse-cli	config show
+基础	cfg	jira-cli	config show
+基础	cfg	redys-cli	config show
+基础	path	signoz-cli	config path
+基础	path	mongodb-cli	config path
+基础	path	langfuse-cli	config path
+基础	path	jira-cli	config path
+基础	path	redys-cli	config path
+基础	profiles0	signoz-cli	profile list
+基础	profiles0	mongodb-cli	profile list
+基础	profiles0	langfuse-cli	profile list
+基础	profiles0	jira-cli	profile list
+基础	profiles0	redys-cli	profile list
+基础	auth0	signoz-cli	auth status
+基础	auth0	mongodb-cli	auth status
+基础	auth0	langfuse-cli	auth status
+基础	auth0	jira-cli	auth status
+基础	auth0	redys-cli	auth status
+基础	init_no_tty	signoz-cli	init
+基础	init_no_tty	mongodb-cli	init
+基础	init_no_tty	langfuse-cli	init
+基础	init_no_tty	jira-cli	init
+基础	init_no_tty	redys-cli	init
+基础	bad	signoz-cli	no-such-action --output json
+基础	bad	mongodb-cli	no-such-action --output json
+基础	bad	langfuse-cli	no-such-action --output json
+基础	bad	jira-cli	no-such-action --output json
+基础	bad	redys-cli	no-such-action --output json
+基础	format	signoz-cli	version --output text
+基础	format	mongodb-cli	version --output text
+基础	format	langfuse-cli	version --output text
+基础	format	jira-cli	version --output text
+基础	format	redys-cli	version --output text
+基础	as_raw	signoz-cli	version --output raw
+基础	as_raw	mongodb-cli	version --output raw
+基础	as_raw	langfuse-cli	version --output raw
+基础	as_raw	jira-cli	version --output raw
+基础	as_raw	redys-cli	version --output raw
+基础	json_flag	signoz-cli	version --json
+基础	json_flag	mongodb-cli	version --json
+基础	json_flag	langfuse-cli	version --json
+基础	json_flag	jira-cli	version --json
+基础	json_flag	redys-cli	version --json
+基础	raw_table	signoz-cli	version --output table --raw
+基础	raw_table	mongodb-cli	version --output table --raw
+基础	raw_table	langfuse-cli	version --output table --raw
+基础	raw_table	jira-cli	version --output table --raw
+基础	raw_table	redys-cli	version --output table --raw
+基础	badop	signoz-cli	version --unknown-flag
+基础	badop	mongodb-cli	version --unknown-flag
+基础	badop	langfuse-cli	version --unknown-flag
+基础	badop	jira-cli	version --unknown-flag
+基础	badop	redys-cli	version --unknown-flag
+基础	badop_table	signoz-cli	version --unknown-flag --output table
+基础	badop_table	mongodb-cli	version --unknown-flag --output table
+基础	badop_table	langfuse-cli	version --unknown-flag --output table
+基础	badop_table	jira-cli	version --unknown-flag --output table
+基础	badop_table	redys-cli	version --unknown-flag --output table
+基础	badlang	signoz-cli	config set language fr
+基础	badlang	mongodb-cli	config set language fr
+基础	badlang	langfuse-cli	config set language fr
+基础	badlang	jira-cli	config set language fr
+基础	badlang	redys-cli	config set language fr
+基础	dupflag	signoz-cli	version --output json --output json
+基础	dupflag	mongodb-cli	version --output json --output json
+基础	dupflag	langfuse-cli	version --output json --output json
+基础	dupflag	jira-cli	version --output json --output json
+基础	dupflag	redys-cli	version --output json --output json
+基础	extra	signoz-cli	version extra
+基础	extra	mongodb-cli	version extra
+基础	extra	langfuse-cli	version extra
+基础	extra	jira-cli	version extra
+基础	extra	redys-cli	version extra
+基础	dry_local	signoz-cli	config set language zh --dry-run
+基础	dry_local	mongodb-cli	config set language zh --dry-run
+基础	dry_local	langfuse-cli	config set language zh --dry-run
+基础	dry_local	jira-cli	config set language zh --dry-run
+基础	dry_local	redys-cli	config set language zh --dry-run
+基础	local_after	signoz-cli	config show
+基础	local_after	mongodb-cli	config show
+基础	local_after	langfuse-cli	config show
+基础	local_after	jira-cli	config show
+基础	local_after	redys-cli	config show
+基础	skill	signoz-cli	skill show
+基础	skill	mongodb-cli	skill show
+基础	skill	langfuse-cli	skill show
+基础	skill	jira-cli	skill show
+基础	skill	redys-cli	skill show
+基础	skill_json	signoz-cli	skills show --output json
+基础	skill_json	mongodb-cli	skills show --output json
+基础	skill_json	langfuse-cli	skills show --output json
+基础	skill_json	jira-cli	skills show --output json
+基础	skill_json	redys-cli	skills show --output json
+基础	skill_raw	signoz-cli	skill show --raw
+基础	skill_raw	mongodb-cli	skill show --raw
+基础	skill_raw	langfuse-cli	skill show --raw
+基础	skill_raw	jira-cli	skill show --raw
+基础	skill_raw	redys-cli	skill show --raw
+基础	skill_status	signoz-cli	skills status --target codex
+基础	skill_status	mongodb-cli	skills status --target codex
+基础	skill_status	langfuse-cli	skills status --target codex
+基础	skill_status	jira-cli	skills status --target codex
+基础	skill_status	redys-cli	skills status --target codex
+基础	skill_inst	signoz-cli	skills install --target codex
+基础	skill_inst	mongodb-cli	skills install --target codex
+基础	skill_inst	langfuse-cli	skills install --target codex
+基础	skill_inst	jira-cli	skills install --target codex
+基础	skill_inst	redys-cli	skills install --target codex
+基础	status_after	signoz-cli	skills status --target codex
+基础	status_after	mongodb-cli	skills status --target codex
+基础	status_after	langfuse-cli	skills status --target codex
+基础	status_after	jira-cli	skills status --target codex
+基础	status_after	redys-cli	skills status --target codex
+基础	bad_agent	signoz-cli	skills status --target OTHER
+基础	bad_agent	mongodb-cli	skills status --target OTHER
+基础	bad_agent	langfuse-cli	skills status --target OTHER
+基础	bad_agent	jira-cli	skills status --target OTHER
+基础	bad_agent	redys-cli	skills status --target OTHER
+基础	comp_zsh	signoz-cli	completion zsh
+基础	comp_zsh	mongodb-cli	completion zsh
+基础	comp_zsh	langfuse-cli	completion zsh
+基础	comp_zsh	jira-cli	completion zsh
+基础	comp_zsh	redys-cli	completion zsh
+基础	comp_fish	signoz-cli	completion fish
+基础	comp_fish	mongodb-cli	completion fish
+基础	comp_fish	langfuse-cli	completion fish
+基础	comp_fish	jira-cli	completion fish
+基础	comp_fish	redys-cli	completion fish
+基础	comp_bash	signoz-cli	completion bash
+基础	comp_bash	mongodb-cli	completion bash
+基础	comp_bash	langfuse-cli	completion bash
+基础	comp_bash	jira-cli	completion bash
+基础	comp_bash	redys-cli	completion bash
+基础	comp_powershell	signoz-cli	completion powershell
+基础	comp_powershell	mongodb-cli	completion powershell
+基础	comp_powershell	langfuse-cli	completion powershell
+基础	comp_powershell	jira-cli	completion powershell
+基础	comp_powershell	redys-cli	completion powershell
+基础	comp_elvish	signoz-cli	completion elvish
+基础	comp_elvish	mongodb-cli	completion elvish
+基础	comp_elvish	langfuse-cli	completion elvish
+基础	comp_elvish	jira-cli	completion elvish
+基础	comp_elvish	redys-cli	completion elvish
+基础	comp_bogus	signoz-cli	completion bogus
+基础	comp_bogus	mongodb-cli	completion bogus
+基础	comp_bogus	langfuse-cli	completion bogus
+基础	comp_bogus	jira-cli	completion bogus
+基础	comp_bogus	redys-cli	completion bogus
+基础	version_file	signoz-cli	version --out-file result
+基础	version_file	mongodb-cli	version --out-file result
+基础	version_file	langfuse-cli	version --out-file result
+基础	version_file	jira-cli	version --out-file result
+基础	version_file	redys-cli	version --out-file result
+基础	cfg_file	signoz-cli	config show --out-file result
+基础	cfg_file	mongodb-cli	config show --out-file result
+基础	cfg_file	langfuse-cli	config show --out-file result
+基础	cfg_file	jira-cli	config show --out-file result
+基础	cfg_file	redys-cli	config show --out-file result
+基础	skill_file	signoz-cli	skills show --out-file result
+基础	skill_file	mongodb-cli	skills show --out-file result
+基础	skill_file	langfuse-cli	skills show --out-file result
+基础	skill_file	jira-cli	skills show --out-file result
+基础	skill_file	redys-cli	skills show --out-file result
+基础	comp_file	signoz-cli	completion zsh --out-file result
+基础	comp_file	mongodb-cli	completion zsh --out-file result
+基础	comp_file	langfuse-cli	completion zsh --out-file result
+基础	comp_file	jira-cli	completion zsh --out-file result
+基础	comp_file	redys-cli	completion zsh --out-file result
+基础	preview_file	signoz-cli	metrics list --dry-run --out-file result
+基础	preview_file	mongodb-cli	documents find test items --dry-run --out-file result
+基础	preview_file	langfuse-cli	api prompts list --dry-run --out-file result
+基础	preview_file	jira-cli	issue get DEMO-1 --dry-run --out-file result
+基础	preview_file	redys-cli	keys scan --dry-run --out-file result
+基础	preview_raw_file	signoz-cli	metrics list --dry-run --raw --out-file result
+基础	preview_raw_file	mongodb-cli	documents find test items --dry-run --raw --out-file result
+基础	preview_raw_file	langfuse-cli	api prompts list --dry-run --raw --out-file result
+基础	preview_raw_file	jira-cli	issue get DEMO-1 --dry-run --raw --out-file result
+基础	preview_raw_file	redys-cli	keys scan --dry-run --raw --out-file result
+基础	preview	signoz-cli	metrics list --dry-run
+基础	preview	mongodb-cli	documents find test items --dry-run
+基础	preview	langfuse-cli	api prompts list --dry-run
+基础	preview	jira-cli	issue get DEMO-1 --dry-run
+基础	preview	redys-cli	keys scan --dry-run
+基础	pref	signoz-cli	--raw profile list
+基础	pref	mongodb-cli	--raw profile list
+基础	pref	langfuse-cli	--raw profile list
+基础	pref	jira-cli	--raw profile list
+基础	pref	redys-cli	--raw profile list
+基础	suff	signoz-cli	profile list --raw
+基础	suff	mongodb-cli	profile list --raw
+基础	suff	langfuse-cli	profile list --raw
+基础	suff	jira-cli	profile list --raw
+基础	suff	redys-cli	profile list --raw
+基础	add	signoz-cli	profile add alpha --url https://example.invalid
+基础	add	mongodb-cli	profile add alpha
+基础	add	langfuse-cli	profile add alpha --host https://example.invalid --public-key pk-fixture
+基础	add	jira-cli	profile add alpha --base-url https://example.invalid --auth none
+基础	add	redys-cli	profile add alpha --url-env FIXTURE_REDIS_URL
+基础	post_add	signoz-cli	profile list
+基础	post_add	mongodb-cli	profile list
+基础	post_add	langfuse-cli	profile list
+基础	post_add	jira-cli	profile list
+基础	post_add	redys-cli	profile list
+基础	show_default	signoz-cli	profile show
+基础	show_default	mongodb-cli	profile show
+基础	show_default	langfuse-cli	profile show
+基础	show_default	jira-cli	profile show
+基础	show_default	redys-cli	profile show
+基础	add2	signoz-cli	profile add beta --url https://example.invalid
+基础	add2	mongodb-cli	profile add beta
+基础	add2	langfuse-cli	profile add beta --host https://example.invalid --public-key pk-fixture
+基础	add2	jira-cli	profile add beta --base-url https://example.invalid --auth none
+基础	add2	redys-cli	profile add beta --url-env FIXTURE_REDIS_URL
+基础	duplicate	signoz-cli	profile add alpha --url https://example.invalid
+基础	duplicate	mongodb-cli	profile add alpha
+基础	duplicate	langfuse-cli	profile add alpha --host https://example.invalid --public-key pk-fixture
+基础	duplicate	jira-cli	profile add alpha --base-url https://example.invalid --auth none
+基础	duplicate	redys-cli	profile add alpha --url-env FIXTURE_REDIS_URL
+基础	use	signoz-cli	config use beta
+基础	use	mongodb-cli	config use beta
+基础	use	langfuse-cli	config use beta
+基础	use	jira-cli	config use beta
+基础	use	redys-cli	config use beta
+基础	status_selected	signoz-cli	auth status
+基础	status_selected	mongodb-cli	auth status
+基础	status_selected	langfuse-cli	auth status
+基础	status_selected	jira-cli	auth status
+基础	status_selected	redys-cli	auth status
+基础	show_selected	signoz-cli	profile show
+基础	show_selected	mongodb-cli	profile show
+基础	show_selected	langfuse-cli	profile show
+基础	show_selected	jira-cli	profile show
+基础	show_selected	redys-cli	profile show
+基础	profiles	signoz-cli	profile list
+基础	profiles	mongodb-cli	profile list
+基础	profiles	langfuse-cli	profile list
+基础	profiles	jira-cli	profile list
+基础	profiles	redys-cli	profile list
+基础	table	signoz-cli	config show --output table
+基础	table	mongodb-cli	config show --output table
+基础	table	langfuse-cli	config show --output table
+基础	table	jira-cli	config show --output table
+基础	table	redys-cli	config show --output table
+基础	list_table	signoz-cli	profile list --output table
+基础	list_table	mongodb-cli	profile list --output table
+基础	list_table	langfuse-cli	profile list --output table
+基础	list_table	jira-cli	profile list --output table
+基础	list_table	redys-cli	profile list --output table
+基础	remove	signoz-cli	profile remove beta
+基础	remove	mongodb-cli	profile remove beta
+基础	remove	langfuse-cli	profile remove beta
+基础	remove	jira-cli	profile remove beta
+基础	remove	redys-cli	profile remove beta
+基础	after_remove	signoz-cli	profile list
+基础	after_remove	mongodb-cli	profile list
+基础	after_remove	langfuse-cli	profile list
+基础	after_remove	jira-cli	profile list
+基础	after_remove	redys-cli	profile list
+基础	dot	signoz-cli	profile add qa.eu --url https://example.invalid
+基础	dot	mongodb-cli	profile add qa.eu
+基础	dot	langfuse-cli	profile add qa.eu --host https://example.invalid --public-key pk-fixture
+基础	dot	jira-cli	profile add qa.eu --base-url https://example.invalid --auth none
+基础	dot	redys-cli	profile add qa.eu --url-env FIXTURE_REDIS_URL
+基础	underscore	signoz-cli	profile add _qa --url https://example.invalid
+基础	underscore	mongodb-cli	profile add _qa
+基础	underscore	langfuse-cli	profile add _qa --host https://example.invalid --public-key pk-fixture
+基础	underscore	jira-cli	profile add _qa --base-url https://example.invalid --auth none
+基础	underscore	redys-cli	profile add _qa --url-env FIXTURE_REDIS_URL
+基础	long	signoz-cli	profile add xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx --url https://example.invalid
+基础	long	mongodb-cli	profile add xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+基础	long	langfuse-cli	profile add xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx --host https://example.invalid --public-key pk-fixture
+基础	long	jira-cli	profile add xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx --base-url https://example.invalid --auth none
+基础	long	redys-cli	profile add xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx --url-env FIXTURE_REDIS_URL
+基础	en	signoz-cli	config set language en
+基础	en	mongodb-cli	config set language en
+基础	en	langfuse-cli	config set language en
+基础	en	jira-cli	config set language en
+基础	en	redys-cli	config set language en
+基础	zh	signoz-cli	config set language zh
+基础	zh	mongodb-cli	config set language zh
+基础	zh	langfuse-cli	config set language zh
+基础	zh	jira-cli	config set language zh
+基础	zh	redys-cli	config set language zh
+基础	current_lang	signoz-cli	config show
+基础	current_lang	mongodb-cli	config show
+基础	current_lang	langfuse-cli	config show
+基础	current_lang	jira-cli	config show
+基础	current_lang	redys-cli	config show
+基础	json_eq	signoz-cli	version --output=json
+基础	json_eq	mongodb-cli	version --output=json
+基础	json_eq	langfuse-cli	version --output=json
+基础	json_eq	jira-cli	version --output=json
+基础	json_eq	redys-cli	version --output=json
+基础	broken_path	signoz-cli	config path
+基础	broken_path	mongodb-cli	config path
+基础	broken_path	langfuse-cli	config path
+基础	broken_path	jira-cli	config path
+基础	broken_path	redys-cli	config path
+基础	broken_skill	signoz-cli	skills show
+基础	broken_skill	mongodb-cli	skills show
+基础	broken_skill	langfuse-cli	skills show
+基础	broken_skill	jira-cli	skills show
+基础	broken_skill	redys-cli	skills show
+基础	broken_status	signoz-cli	skills status --target codex
+基础	broken_status	mongodb-cli	skills status --target codex
+基础	broken_status	langfuse-cli	skills status --target codex
+基础	broken_status	jira-cli	skills status --target codex
+基础	broken_status	redys-cli	skills status --target codex
+基础	broken_comp	signoz-cli	completion zsh
+基础	broken_comp	mongodb-cli	completion zsh
+基础	broken_comp	langfuse-cli	completion zsh
+基础	broken_comp	jira-cli	completion zsh
+基础	broken_comp	redys-cli	completion zsh
+基础	broken_preview	signoz-cli	metrics list --dry-run
+基础	broken_preview	mongodb-cli	documents find test items --dry-run
+基础	broken_preview	langfuse-cli	api prompts list --dry-run
+基础	broken_preview	jira-cli	issue get DEMO-1 --dry-run
+基础	broken_preview	redys-cli	keys scan --dry-run
+基础	broken_version	signoz-cli	version
+基础	broken_version	mongodb-cli	version
+基础	broken_version	langfuse-cli	version
+基础	broken_version	jira-cli	version
+基础	broken_version	redys-cli	version
+基础	broken_config	signoz-cli	config show
+基础	broken_config	mongodb-cli	config show
+基础	broken_config	langfuse-cli	config show
+基础	broken_config	jira-cli	config show
+基础	broken_config	redys-cli	config show
+补充	stale	signoz-cli	skills status --target codex
+补充	stale	mongodb-cli	skills status --target codex
+补充	stale	langfuse-cli	skills status --target codex
+补充	stale	jira-cli	skills status --target codex
+补充	stale	redys-cli	skills status --target codex
+补充	doctor_skip	signoz-cli	doctor --no-update-check
+补充	doctor_skip	mongodb-cli	doctor --no-update-check
+补充	doctor_skip	langfuse-cli	doctor --no-update-check
+补充	doctor_skip	jira-cli	doctor --no-update-check
+补充	doctor_skip	redys-cli	doctor --no-update-check
+补充	default_key	signoz-cli	config set default-profile absent
+补充	default_key	mongodb-cli	config set default-profile absent
+补充	default_key	langfuse-cli	config set default-profile absent
+补充	default_key	jira-cli	config set default-profile absent
+补充	default_key	redys-cli	config set default-profile absent
+补充	raw_unknown	signoz-cli	profile show nonexistent --raw
+补充	raw_unknown	mongodb-cli	profile show nonexistent --raw
+补充	raw_unknown	langfuse-cli	profile show nonexistent --raw
+补充	raw_unknown	jira-cli	profile show nonexistent --raw
+补充	raw_unknown	redys-cli	profile show nonexistent --raw
+补充	raw_json	signoz-cli	version --raw --output json
+补充	raw_json	mongodb-cli	version --raw --output json
+补充	raw_json	langfuse-cli	version --raw --output json
+补充	raw_json	jira-cli	version --raw --output json
+补充	raw_json	redys-cli	version --raw --output json
+补充	bogus_config	signoz-cli	config show --nonsense x
+补充	bogus_config	mongodb-cli	config show --nonsense x
+补充	bogus_config	langfuse-cli	config show --nonsense x
+补充	bogus_config	jira-cli	config show --nonsense x
+补充	bogus_config	redys-cli	config show --nonsense x
+补充	extra_config	signoz-cli	config show x
+补充	extra_config	mongodb-cli	config show x
+补充	extra_config	langfuse-cli	config show x
+补充	extra_config	jira-cli	config show x
+补充	extra_config	redys-cli	config show x
+补充	out_empty	signoz-cli	config show --out-file ''
+补充	out_empty	mongodb-cli	config show --out-file ''
+补充	out_empty	langfuse-cli	config show --out-file ''
+补充	out_empty	jira-cli	config show --out-file ''
+补充	out_empty	redys-cli	config show --out-file ''
+补充	help_bogus	signoz-cli	help zzz
+补充	help_bogus	mongodb-cli	help zzz
+补充	help_bogus	langfuse-cli	help zzz
+补充	help_bogus	jira-cli	help zzz
+补充	help_bogus	redys-cli	help zzz
+补充	config_help	signoz-cli	config set --help
+补充	config_help	mongodb-cli	config set --help
+补充	config_help	langfuse-cli	config set --help
+补充	config_help	jira-cli	config set --help
+补充	config_help	redys-cli	config set --help
+补充	profile_version	signoz-cli	profile list --version
+补充	profile_version	mongodb-cli	profile list --version
+补充	profile_version	langfuse-cli	profile list --version
+补充	profile_version	jira-cli	profile list --version
+补充	profile_version	redys-cli	profile list --version
+补充	skill_repeat	signoz-cli	skills install --target codex
+补充	skill_repeat	mongodb-cli	skills install --target codex
+补充	skill_repeat	langfuse-cli	skills install --target codex
+补充	skill_repeat	jira-cli	skills install --target codex
+补充	skill_repeat	redys-cli	skills install --target codex
+补充	skill_repeat2	signoz-cli	skills install --target codex
+补充	skill_repeat2	mongodb-cli	skills install --target codex
+补充	skill_repeat2	langfuse-cli	skills install --target codex
+补充	skill_repeat2	jira-cli	skills install --target codex
+补充	skill_repeat2	redys-cli	skills install --target codex
+补充	init_pos	signoz-cli	init lab
+补充	init_pos	mongodb-cli	init lab
+补充	init_pos	langfuse-cli	init lab
+补充	init_pos	jira-cli	init lab
+补充	init_pos	redys-cli	init lab
+文件	existing_config	signoz-cli	config show --out-file old
+文件	existing_preview	signoz-cli	metrics list --dry-run --out-file old
+文件	failure_preserves	signoz-cli	metrics list --dry-run --output invalid --out-file old
+文件	nested_preview	signoz-cli	metrics list --dry-run --out-file missing/plan
+文件	existing_config	mongodb-cli	config show --out-file old
+文件	existing_preview	mongodb-cli	documents find test items --dry-run --out-file old
+文件	failure_preserves	mongodb-cli	documents find test items --dry-run --output invalid --out-file old
+文件	nested_preview	mongodb-cli	documents find test items --dry-run --out-file missing/plan
+文件	existing_config	langfuse-cli	config show --out-file old
+文件	existing_preview	langfuse-cli	api prompts list --dry-run --out-file old
+文件	failure_preserves	langfuse-cli	api prompts list --dry-run --output invalid --out-file old
+文件	nested_preview	langfuse-cli	api prompts list --dry-run --out-file missing/plan
+文件	existing_config	jira-cli	config show --out-file old
+文件	existing_preview	jira-cli	issue get DEMO-1 --dry-run --out-file old
+文件	failure_preserves	jira-cli	issue get DEMO-1 --dry-run --output invalid --out-file old
+文件	nested_preview	jira-cli	issue get DEMO-1 --dry-run --out-file missing/plan
+文件	existing_config	redys-cli	config show --out-file old
+文件	existing_preview	redys-cli	keys scan --dry-run --out-file old
+文件	failure_preserves	redys-cli	keys scan --dry-run --output invalid --out-file old
+文件	nested_preview	redys-cli	keys scan --dry-run --out-file missing/plan

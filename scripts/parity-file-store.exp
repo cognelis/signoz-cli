@@ -1,0 +1,18 @@
+# Opt into owner-only plaintext storage only inside the isolated acceptance fixture.
+log_user 0
+set timeout 8
+set stty_init "rows 40 columns 160"
+set env(TERM) xterm-256color
+set cli [lindex $argv 0]
+spawn -noecho $cli config set credential-store file {*}[lrange $argv 1 end]
+expect {
+    -re {plain.?text|明文} {}
+    eof {puts stderr "file confirmation absent: $cli";exit 1}
+    timeout {puts stderr "file confirmation timed out: $cli $expect_out(buffer)";exit 1}
+}
+after 100
+if {$cli in {"jira-cli" "langfuse-cli"}} {send -- "yes\r"} else {send -- "\033\[D"; after 80; send -- "\r"}
+expect {
+    eof {exit [lindex [wait] 3]}
+    timeout {puts stderr "file confirmation did not finish: $cli";exit 1}
+}
