@@ -326,6 +326,7 @@ fn ordered_keys<'a>(command: &str, keys: impl Iterator<Item = &'a str>) -> Vec<&
         "profile.list" | "config.show" => {
             &["current", "name", "description", "url", "current_profile"]
         }
+        "skills.targets" => &["target", "path"],
         "skills.install" => &["agent", "status", "path"],
         "metrics.list" | "metrics.top" => &[
             "metricName",

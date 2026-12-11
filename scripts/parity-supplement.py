@@ -89,6 +89,29 @@ def run_one(cli, args):
         record('凭据','注销不影响另一份配置',bool(files_with_token(other_secret)))
         invoke(*alternate,'--profile',name,'auth','logout')
         record('凭据','第二份配置独立注销',not files_with_token(other_secret))
+        def skill_rows(*args):
+            return json.loads(invoke('skills', *args))['data']
+        catalog = {row['target']: Path(row['path']) for row in skill_rows('targets')}
+        shared = home / '.agents/skills'
+        record('Skill','共享路径别名',all(catalog[name] == shared for name in
+               'agents codex cursor gemini copilot opencode kimi qwen cline kiro zed junie amp droid kilo pi openclaw devin'.split()))
+        record('Skill','专属目标目录',all(catalog[name] == home / suffix / 'skills' for name, suffix in {
+            'claude':'claude', 'antigravity':'.gemini/config', 'trae-cn':'.trae-cn', 'trae':'.trae',
+            'codebuddy':'.codebuddy', 'hermes':'.hermes', 'qoder':'.qoder', 'windsurf':'.codeium/windsurf'}.items()))
+        custom = home / 'project space/skills'
+        plan = json.loads(invoke('skills','install','--dir',str(custom),'--dry-run'))
+        record('Skill','自定义目录预览',plan['command']=='skills.plan' and not custom.exists()
+               and all(r['status']=='missing' for r in plan['data']))
+        invoke('skills','install','--dir',str(custom),'--target','all',rc=2)
+        installed = skill_rows('install','--dir',str(custom))
+        record('Skill','仅安装自定义目录',len(installed)==(9 if cli=='mongodb-cli' else 1)
+               and all(Path(r['path'])==custom / r['skill'] for r in installed)
+               and not shared.exists() and not catalog['claude'].exists())
+        record('Skill','自定义目录版本与内容',all(r['status']=='current' and r['installedVersion']==r['bundledVersion']
+               for r in skill_rows('status','--dir',str(custom))))
+        record('Skill','专属目标安装',all(Path(r['path']).parent==catalog['trae-cn']
+               for r in skill_rows('install','--target','trae-cn')))
+        record('Skill','兼容 both',skill_rows('status','--target','both')==skill_rows('status','--target','all'))
         directories = {}
         for target in ['codex','claude']:
             def skills(action):

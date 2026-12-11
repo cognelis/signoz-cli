@@ -36,7 +36,7 @@ signoz-cli logs search --since 1h --limit 5
 | Manage a profile | `profile add/update/list/show/use/remove` |
 | Check authentication | `auth status` inspects local settings. `auth check` verifies identity with the service. Use `auth login/logout` to manage the saved credential. |
 | Inspect configuration | `config path`, `config show`, `config use NAME`, `config set` (settings vary by CLI) |
-| Read or maintain the Agent Skill | `skill show` prints bundled Markdown. `skill status/install --target codex\|claude\|all` inspects or refreshes installed copies. The plural `skills` works too. |
+| Read or maintain the Agent Skill | `skill show` prints bundled Markdown. `skill status/install --target NAME` inspects or refreshes installed copies. The plural `skills` works too. |
 
 Prefix each command with `signoz-cli`. For example, `signoz-cli skill show` works before login. Use `signoz-cli profile list --output json` in a script and `signoz-cli completion zsh` for shell completion.
 
@@ -266,7 +266,9 @@ completion <bash|elvish|fish|powershell|zsh>
 init
 doctor
 config path|show
-skills install [--target all|codex|claude]
+skills targets
+skills install [--target NAME | --dir ROOT] [--dry-run]
+skills status [--target NAME | --dir ROOT]
 auth login|check|logout
 profile add|update|list|show|use|remove
 metrics list|query|top|cardinality|usage|metadata|highlights|inspect
@@ -301,6 +303,26 @@ Exit codes are stable:
 
 ## Install the agent skill
 
+The default installs to the shared `~/.agents/skills/` directory and Claude Code’s `~/.claude/skills/`. Both `all` and `both` select just these two destinations. Set `CLAUDE_CONFIG_DIR` to use its `skills/` subdirectory for Claude. The `skill` alias also works.
+
+```sh
+signoz-cli skills targets
+signoz-cli skills install --target agents --dry-run
+signoz-cli skills install --target agents
+signoz-cli skills install --target trae-cn
+signoz-cli skills install --dir "$PWD/.agents/skills"
+signoz-cli skills status --dir "$PWD/.agents/skills" --json
+```
+
+- `agents`, `codex`, `cursor`, `gemini`, `copilot`, `opencode`, `kimi` and `qwen` share a directory. Other local agents that read this directory can see the same files. `skills targets` lists names and resolved roots without probing for installed clients.
+- `claude`, `antigravity`, `trae`, `trae-cn`, `codebuddy`, `hermes`, `qoder` and `windsurf` use dedicated directories. Select them individually when needed to avoid duplicate discovery.
+- `--dir ROOT` writes only to `<skill-name>/` under that root. Relative paths work. Omit `--target` and pass the same root again to check or refresh it.
+- `skills install --dry-run` compares files without installing them. Its JSON command is `skills.plan`. Review differences before dropping `--dry-run`. Installation replaces edited managed files and preserves extra files. Reload the agent afterward. `current` means the files match the bundle.
+
+The bundle records its CLI version in `metadata.cli-version`. Older copies with a top-level `version` remain readable.
+
+Shared targets include `agents/openai.yaml`. Dedicated and custom targets omit it. If the Claude and shared roots coincide, separate the paths or select one target.
+
 Read the bundled guide offline with `signoz-cli skills show`.
 
 ### Inspect Skill installations
@@ -334,13 +356,13 @@ version overview; this command provides per-file installation detail.
 ```sh
 # Install for both Codex and Claude Code (default)
 signoz-cli skills install
-# Install only for Codex
+# Use the shared root via the codex alias
 signoz-cli skills install --target codex
 # Install only for Claude Code
 signoz-cli skills install --target claude
 ```
 
-Without `--target`, the command installs the skill for both agents. Select `codex` or `claude` to install only for that agent. The operation is local and idempotent: it needs no SigNoz URL or API key, updates embedded managed files when rerun, and preserves unrelated files in the target skill directory.
+The operation is local and idempotent: it needs no SigNoz URL or API key, updates embedded managed files when rerun, and preserves unrelated files in the target skill directory.
 
 ### Advanced: plugin lifecycle alternatives
 

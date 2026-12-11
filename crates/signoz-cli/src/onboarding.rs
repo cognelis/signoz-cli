@@ -34,8 +34,8 @@ enum SkillChoice {
 impl SkillChoice {
     fn label(self) -> &'static str {
         match self {
-            Self::All => "Codex and Claude Code",
-            Self::Codex => "Codex only",
+            Self::All => "Shared skills and Claude Code",
+            Self::Codex => "Shared directory (Codex and others)",
             Self::Claude => "Claude Code only",
             Self::Skip => "Skip Skill installation",
         }
@@ -151,7 +151,7 @@ pub async fn run_init(
     let (skills, warnings) = finish_setup(
         || persist_setup(&mut config, config_path, store, &draft),
         draft.skill_target.target(),
-        skill_install::install,
+        |target| skill_install::install(target, None),
     )?;
     let mut doctor = DoctorReport::new(env!("CARGO_PKG_VERSION"));
     doctor.configuration_passed();
@@ -198,11 +198,9 @@ fn finish_setup(
     match install(target) {
         Ok(files) => Ok((files, Vec::new())),
         Err(error) => {
-            let name = match target {
-                SkillTarget::Codex => "codex",
-                SkillTarget::Claude => "claude",
-                SkillTarget::All => "all",
-            };
+            let name =
+                clap::ValueEnum::to_possible_value(&target).expect("init uses a named target");
+            let name = name.get_name();
             Ok((
                 Vec::new(),
                 vec![format!(
@@ -368,10 +366,14 @@ fn prompt_setup(
         cliclack::select("Install the SigNoz Skill for coding agents?")
             .item(
                 SkillChoice::All,
-                "Codex and Claude Code",
-                "Recommended; installs both Skills",
+                "Shared skills and Claude Code",
+                "Recommended; installs both copies",
             )
-            .item(SkillChoice::Codex, "Codex only", "Install for Codex")
+            .item(
+                SkillChoice::Codex,
+                "Shared directory (Codex and others)",
+                "Install in ~/.agents/skills",
+            )
             .item(
                 SkillChoice::Claude,
                 "Claude Code only",

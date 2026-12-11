@@ -94,7 +94,7 @@ fn zsh_script_includes_command_tree_enums_aliases_and_file_hints() {
     }
     for expected in [
         r#"auto\:"Choose automatically""#,
-        r#"all\:"Codex and Claude Code""#,
+        r#"all\:"Shared skills and Claude Code""#,
         "(meter)",
         "_files",
     ] {

@@ -1,10 +1,13 @@
 ---
-version: 0.14.0
 name: signoz-cli
 description: Query SigNoz observability data with the signoz-cli executable - logs, traces, metrics, services, exceptions, alerts, rules, dashboards, and infrastructure across named profiles such as test and prod. Use it for SigNoz investigations and whenever the user asks for the CLI, a shell command, CI, or JSON output; when the SigNoz MCP server is configured, prefer its tools.
+metadata:
+  cli-version: 0.15.0
 ---
 
 # SigNoz CLI
+
+Run `signoz-cli skills targets` for local installation roots. Use `skills install --target agents` for the shared directory, `--target claude` for Claude Code, or `--dir ROOT` for a project or custom skills root. Do not combine `--dir` with `--target`. Preview changes with `skills install --dry-run` using the same selection. Check `skills status` before replacing local edits. The default (`all` or `both`) keeps the Codex and Claude destinations.
 
 Read the bundled instructions offline with `signoz-cli skill show`. Inspect standalone installations with `signoz-cli skill status`; use `skill install` when a refresh is intended.
 
@@ -22,7 +25,7 @@ When working with `--config-file PATH`, use that same path for login, data opera
 
 `skills status` reports `current`, `different`, `missing` (no SKILL.md), or `unreadable`. It returns installed and bundled versions, paths, and relative file lists without printing file contents. Exit 0 means inspection completed, even if files differ; inspect `data[].status` for alignment.
 
-Repair an intended installation with `skills install --target codex` or `--target claude`, and check the same target again. The installer updates bundled files and preserves unrelated files. An unreadable managed path, symbolic link, or non-regular file needs the user's attention before a repair. The install receipt identifies the Skill, agent, path, bundled version, and installed version. A second identical installation reports `unchanged`.
+Repair an intended installation with `skills install --target NAME` or `skills install --dir ROOT`, then check the same target again. The installer updates bundled files and preserves unrelated files. An unreadable managed path, symbolic link, or non-regular file needs the user's attention before a repair. The install receipt identifies the Skill, agent, path, bundled version, and installed version. A second identical installation reports `unchanged`.
 
 Changing the default credential store preserves existing account references. To move credentials, use `config set credential-store STORE --migrate` when the user requests it. Read `data.migrated` and `meta.warnings`, and repeat the same command if source cleanup is pending. Do not print or manually copy credential contents.
 
@@ -40,7 +43,7 @@ For incident replay, use `--since <duration> --end <RFC3339|@unix-ms>` so the sa
 
 ## Doctor version checks
 
-When invoking `doctor`, set `SIGNOZ_CLI_SKILL` to the `version` in this loaded
+When invoking `doctor`, set `SIGNOZ_CLI_SKILL` to `metadata.cli-version` in this loaded
 file's frontmatter. Do not infer it from the installed CLI's version: the agent
 may still have an older Skill in context. Without this handshake, doctor can
 inspect installed files but cannot know which Skill the agent loaded.
@@ -177,7 +180,9 @@ signoz-cli completion <bash|elvish|fish|powershell|zsh>
 signoz-cli init
 signoz-cli doctor
 signoz-cli config path|show|set
-signoz-cli skills install [--target all|codex|claude]
+signoz-cli skills show|targets
+signoz-cli skills status [--target NAME | --dir ROOT]
+signoz-cli skills install [--target NAME | --dir ROOT] [--dry-run]
 signoz-cli auth login|check|logout
 signoz-cli profile add|update|list|show|use|remove
 signoz-cli metrics list|query|top|cardinality|usage|metadata|highlights|inspect

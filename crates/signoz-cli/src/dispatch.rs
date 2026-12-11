@@ -88,7 +88,14 @@ enum Prepared {
 }
 
 pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
-    if cli.dry_run {
+    if cli.dry_run
+        && !matches!(
+            &cli.command,
+            Command::Skills {
+                command: SkillsCommand::Install { .. }
+            }
+        )
+    {
         let (name, requests, follow_up) = match prepare_remote(&cli.command, Utc::now())? {
             Prepared::Operation(name, op) => (name, vec![op], None),
             Prepared::MetricUsage(metric) => (
@@ -264,19 +271,27 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
     if let Command::Skills { command } = &cli.command {
         let (name, data) = match command {
             SkillsCommand::Show => ("skills.show", json!(crate::skill_install::MARKDOWN)),
-            SkillsCommand::Install { target } => (
-                "skills.install",
-                serde_json::to_value(
-                    crate::skill_install::install(*target).map_err(AppError::config)?,
-                )
-                .expect("Skill installation is serializable"),
+            SkillsCommand::Targets => (
+                "skills.targets",
+                json!(crate::skill_install::targets().map_err(AppError::config)?),
             ),
-            SkillsCommand::Status { target } => (
-                "skills.status",
-                serde_json::to_value(
-                    crate::skill_install::status(*target).map_err(AppError::config)?,
-                )
-                .expect("Skill status is serializable"),
+            SkillsCommand::Install { target, dir } if !cli.dry_run => (
+                "skills.install",
+                json!(
+                    crate::skill_install::install(*target, dir.as_deref())
+                        .map_err(AppError::config)?
+                ),
+            ),
+            SkillsCommand::Status { target, dir } | SkillsCommand::Install { target, dir } => (
+                if cli.dry_run {
+                    "skills.plan"
+                } else {
+                    "skills.status"
+                },
+                json!(
+                    crate::skill_install::status(*target, dir.as_deref())
+                        .map_err(AppError::config)?
+                ),
             ),
         };
         return Ok(DispatchResult {

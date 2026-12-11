@@ -34,7 +34,7 @@ signoz-cli logs search --since 1h --limit 5
 | 管理连接配置 | `profile add/update/list/show/use/remove` |
 | 管理认证 | `auth status` 查看本地凭据来源，`auth check` 向服务验证身份。用 `auth login/logout` 保存或移除登录。 |
 | 管理配置文件 | `config path`、`config show`、`config use NAME`、`config set`（可设置的项目因 CLI 而异） |
-| 阅读或维护 Agent Skill | `skill show` 输出内置 Markdown；`skill status/install --target codex\|claude\|all` 检查或更新已安装的副本。也可以用复数 `skills`。 |
+| 阅读或维护 Agent Skill | `skill show` 输出内置 Markdown；`skill status/install --target NAME` 检查或更新已安装的副本。也可以用复数 `skills`。 |
 
 命令前加 `signoz-cli`。例如，首次登录前就能运行 `signoz-cli skill show`。脚本可用 `signoz-cli profile list --output json`，生成补全脚本可用 `signoz-cli completion zsh`。
 
@@ -190,7 +190,9 @@ completion <bash|elvish|fish|powershell|zsh>
 init
 doctor
 config path|show
-skills install [--target all|codex|claude]
+skills targets
+skills install [--target NAME | --dir ROOT] [--dry-run]
+skills status [--target NAME | --dir ROOT]
 auth login|check|logout
 profile add|update|list|show|use|remove
 metrics list|query|top|cardinality|usage|metadata|highlights|inspect
@@ -301,6 +303,26 @@ signoz-cli completion elvish > signoz-cli.elv
 
 ## Agent Skill 和插件
 
+默认安装到共享目录 `~/.agents/skills/` 和 Claude Code 的 `~/.claude/skills/`。`all` 与 `both` 都只选这两处。设置 `CLAUDE_CONFIG_DIR` 后，Claude 副本改用该目录下的 `skills/`。`skill` 和 `skills` 两种命令写法都可用。
+
+```sh
+signoz-cli skills targets
+signoz-cli skills install --target agents --dry-run
+signoz-cli skills install --target agents
+signoz-cli skills install --target trae-cn
+signoz-cli skills install --dir "$PWD/.agents/skills"
+signoz-cli skills status --dir "$PWD/.agents/skills" --json
+```
+
+- `agents`、`codex`、`cursor`、`gemini`、`copilot`、`opencode`、`kimi` 和 `qwen` 等名称共用一个目录。其他读取该目录的本地 Agent 也能看到这些文件。`skills targets` 列出每个名称和解析后的根目录，不检测客户端是否已安装。
+- `claude`、`antigravity`、`trae`、`trae-cn`、`codebuddy`、`hermes`、`qoder`、`windsurf` 各用专属目录。按需指定，避免在同一客户端中重复加载。
+- `--dir ROOT` 只写指定根目录下的 `<Skill 名>/`，可以使用相对路径。不要同时传 `--target`。检查或更新自定义目录时需再次指定该路径。
+- `skills install --dry-run` 只比较文件，JSON 命令名为 `skills.plan`。确认差异后，去掉 `--dry-run` 执行安装。安装会替换有改动的托管文件，保留额外文件。`current` 只说明内容匹配，更新后请重新加载 Agent。
+
+随包版本写在 `metadata.cli-version` 中，旧副本的顶层 `version` 仍可读取。
+
+共享目标带有 `agents/openai.yaml`。专属目录和自定义目录省略此文件。共享和 Claude 目录重合时，请拆分路径或只选择一个目标。
+
 运行 `signoz-cli skills show` 可离线阅读随包指南。
 
 ### 检查 Skill 和 CLI 版本
@@ -317,13 +339,13 @@ signoz-cli skills status --target claude --output json
 ```sh
 # 默认安装到 Codex 和 Claude Code
 signoz-cli skills install
-# 只安装到 Codex
+# 安装到共享目录
 signoz-cli skills install --target codex
 # 只安装到 Claude Code
 signoz-cli skills install --target claude
 ```
 
-`skills install` 默认安装到 Codex 和 Claude Code；用 `--target` 可只选其中之一。Skill 随程序分发，安装可离线重复执行。也可通过插件安装。Codex：
+`skills install` 默认安装到 Codex 和 Claude Code；用 `--target` 可选择其他目录。Skill 随程序分发，安装可离线重复执行。也可通过插件安装。Codex：
 
 ```sh
 codex plugin marketplace add /absolute/path/to/signoz-cli

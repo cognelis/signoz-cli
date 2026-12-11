@@ -4,11 +4,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use clap::ValueEnum;
 use directories::BaseDirs;
 use serde::Serialize;
 use tempfile::NamedTempFile;
 
-use crate::args::SkillTarget;
+use crate::args::{SkillTarget, SkillTarget as Agent};
 
 const SKILL: &[u8] = MARKDOWN.as_bytes();
 pub(crate) const MARKDOWN: &str = include_str!(concat!(
@@ -19,13 +20,6 @@ const OPENAI_METADATA: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../plugins/signoz-cli/skills/signoz-cli/agents/openai.yaml"
 ));
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Agent {
-    Codex,
-    Claude,
-}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -72,12 +66,22 @@ const CLAUDE_FILES: &[ManagedFile] = &[ManagedFile {
     contents: SKILL,
 }];
 
-pub fn install(target: SkillTarget) -> Result<Vec<InstallResult>, String> {
-    install_targets(&environment_targets(target)?)
+pub fn install(target: SkillTarget, dir: Option<&Path>) -> Result<Vec<InstallResult>, String> {
+    install_targets(&environment_targets(target, dir)?)
 }
 
-pub fn status(target: SkillTarget) -> Result<Vec<StatusResult>, String> {
-    Ok(inspect_targets(&environment_targets(target)?))
+pub fn status(target: SkillTarget, dir: Option<&Path>) -> Result<Vec<StatusResult>, String> {
+    Ok(inspect_targets(&environment_targets(target, dir)?))
+}
+
+pub fn targets() -> Result<Vec<serde_json::Value>, String> {
+    SkillTarget::value_variants().iter().copied()
+        .filter(|agent| !matches!(agent, Agent::All | Agent::Both))
+        .map(|target| {
+            let resolved = environment_targets(target, None)?;
+            let directory = &resolved[0].directory;
+            Ok(serde_json::json!({"target":target, "path":directory.parent().expect("Skill parent")}))
+        }).collect()
 }
 
 fn inspect_targets(targets: &[InstallTarget]) -> Vec<StatusResult> {
@@ -95,7 +99,16 @@ fn inspect_targets(targets: &[InstallTarget]) -> Vec<StatusResult> {
         .collect()
 }
 
-fn environment_targets(target: SkillTarget) -> Result<Vec<InstallTarget>, String> {
+fn environment_targets(
+    target: SkillTarget,
+    dir: Option<&Path>,
+) -> Result<Vec<InstallTarget>, String> {
+    if let Some(root) = dir {
+        return Ok(vec![InstallTarget {
+            agent: Agent::Custom,
+            directory: root.join("signoz-cli"),
+        }]);
+    }
     let home = env::var_os("HOME")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
@@ -114,48 +127,30 @@ fn resolve_targets(
     let home = home.filter(|path| !path.as_os_str().is_empty());
     let claude_config = claude_config.filter(|path| !path.as_os_str().is_empty());
 
-    match target {
-        SkillTarget::All => {
-            let home = required_home(home, Agent::Codex)?;
-            Ok(vec![codex_target(home), claude_target(home, claude_config)])
+    let agents: &[Agent] = match target {
+        Agent::All | Agent::Both => &[Agent::Codex, Agent::Claude],
+        _ => std::slice::from_ref(&target),
+    };
+    let mut targets = Vec::new();
+    for &agent in agents {
+        let root = match (agent, claude_config) {
+            (Agent::Claude, Some(config)) => config.join("skills"),
+            _ => home
+                .ok_or("could not determine the home directory for Skill installation")?
+                .join(agent.directory()),
+        };
+        let directory = root.join("signoz-cli");
+        if targets
+            .iter()
+            .any(|other: &InstallTarget| other.directory == directory)
+        {
+            return Err(
+                "Shared and Claude Skill directories conflict: different managed files".into(),
+            );
         }
-        SkillTarget::Codex => Ok(vec![codex_target(required_home(home, Agent::Codex)?)]),
-        SkillTarget::Claude => {
-            let directory = match claude_config {
-                Some(config) => config.join("skills/signoz-cli"),
-                None => required_home(home, Agent::Claude)?.join(".claude/skills/signoz-cli"),
-            };
-            Ok(vec![InstallTarget {
-                agent: Agent::Claude,
-                directory,
-            }])
-        }
+        targets.push(InstallTarget { agent, directory });
     }
-}
-
-fn required_home(home: Option<&Path>, agent: Agent) -> Result<&Path, String> {
-    home.ok_or_else(|| {
-        format!(
-            "could not determine the home directory required for {} Skill installation",
-            agent.name()
-        )
-    })
-}
-
-fn codex_target(home: &Path) -> InstallTarget {
-    InstallTarget {
-        agent: Agent::Codex,
-        directory: home.join(".agents/skills/signoz-cli"),
-    }
-}
-
-fn claude_target(home: &Path, claude_config: Option<&Path>) -> InstallTarget {
-    InstallTarget {
-        agent: Agent::Claude,
-        directory: claude_config
-            .map(|config| config.join("skills/signoz-cli"))
-            .unwrap_or_else(|| home.join(".claude/skills/signoz-cli")),
-    }
+    Ok(targets)
 }
 
 fn install_targets(targets: &[InstallTarget]) -> Result<Vec<InstallResult>, String> {
@@ -235,6 +230,15 @@ fn install_target(target: &InstallTarget) -> Result<InstallResult, String> {
 /// Treat the selected agent's skills root as the base. Below it, only ordinary
 /// directories and regular files are managed, including when repairing a partial install.
 fn read_managed(directory: &Path, relative: &str, expected_len: usize) -> std::io::Result<Vec<u8>> {
+    // Reject links before touching even a missing Skill beneath the selected root.
+    for parent in directory.ancestors().skip(1).take(2) {
+        if !parent.as_os_str().is_empty() && !fs::symlink_metadata(parent)?.is_dir() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "unsafe Skill root",
+            ));
+        }
+    }
     let mut path = directory.to_owned();
     for part in Path::new(relative).components() {
         if !fs::symlink_metadata(&path)?.file_type().is_dir() {
@@ -284,17 +288,11 @@ fn path_error(action: &str, path: &Path, error: &std::io::Error) -> String {
 }
 
 impl Agent {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Codex => "Codex",
-            Self::Claude => "Claude",
-        }
-    }
-
     fn managed_files(self) -> &'static [ManagedFile] {
-        match self {
-            Self::Codex => CODEX_FILES,
-            Self::Claude => CLAUDE_FILES,
+        if self.shared() {
+            CODEX_FILES
+        } else {
+            CLAUDE_FILES
         }
     }
 }
