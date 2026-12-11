@@ -6,6 +6,12 @@ baselines, not evidence of a published release.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-11
+
+### Changed
+
+- License the original CLI, client library, plugins and Skill under MIT. Third-party components retain their own licenses.
+
 ## [0.15.0] - 2026-12-11
 
 ### Added

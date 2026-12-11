@@ -563,3 +563,7 @@ signoz-cli logs search --limit 20 --out-file result.json
 ```
 
 For Tab completion, see [Shell completion](#shell-completion).
+
+## License
+
+The project's original code and documentation are available under the [MIT License](LICENSE). Upstream code and third-party components retain their original licenses and copyright notices.

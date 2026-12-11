@@ -1,6 +1,6 @@
 {
   "name": "@cognelis/signoz-cli",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "author": {"name": "dnvyrn"},
   "description": "Read-only SigNoz queries, diagnostics, profiles, and shell completion for terminals and coding agents.",
   "homepage": "https://github.com/cognelis/signoz-cli#readme",
@@ -11,7 +11,7 @@
   },
   "bugs": {"url": "https://github.com/cognelis/signoz-cli/issues"},
   "contributors": [{"name": "dnvyrn"}, {"name": "Codex", "url": "https://openai.com/codex/"}, {"name": "Claude", "url": "https://claude.ai/"}],
-  "license": "Apache-2.0",
+  "license": "MIT",
   "keywords": ["signoz", "observability", "cli", "logs", "metrics", "traces"],
   "bin": {"signoz-cli": "bin/signoz-cli.js"},
   "scripts": {

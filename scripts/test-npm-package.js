@@ -42,6 +42,8 @@ async function main() {
     const project = path.join(temporary, 'project');
     npm(['install', '--prefix', project, '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=false', path.join(temporary, packed.filename)]);
     const installed = path.join(project, 'node_modules/@cognelis/signoz-cli');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(installed, 'package.json'))).license, 'MIT');
+    assert.deepEqual(fs.readFileSync(path.join(installed, 'LICENSE')), fs.readFileSync(path.join(root, 'LICENSE')));
     const launcher = path.join(installed, 'bin/signoz-cli.js');
     assert.ok(fs.existsSync(path.join(project, 'node_modules/.bin', process.platform === 'win32' ? 'signoz-cli.cmd' : 'signoz-cli')));
     const data = fs.readFileSync(binary);

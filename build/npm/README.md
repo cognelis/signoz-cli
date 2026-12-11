@@ -37,3 +37,7 @@ source <(signoz-cli completion zsh)
 Human-readable output is the default on a terminal. Use `--output json` for scripts
 and agents, and inspect the exit code and pagination metadata. The launcher passes
 arguments, standard streams, and process exit status through to the Rust CLI.
+
+## License
+
+The project's original code and documentation are available under the [MIT License](LICENSE). Upstream code and third-party components retain their original licenses and copyright notices.
