@@ -3,7 +3,7 @@ name: signoz-cli
 description: Query SigNoz observability data with the signoz-cli executable - logs, traces, metrics, services, exceptions, alerts, rules, dashboards, and infrastructure across named profiles such as test and prod. Use it for SigNoz investigations and whenever the user asks for the CLI, a shell command, CI, or JSON output; when the SigNoz MCP server is configured, prefer its tools.
 license: MIT
 metadata:
-  cli-version: 0.15.1
+  cli-version: 0.15.2
 ---
 
 # SigNoz CLI
@@ -41,6 +41,8 @@ For counts, percentiles, grouped results or trends, add `--aggregation` to `quer
 To compare the same saved query across windows, use `query retime --file saved.json` with an explicit `--since` or `--start`/`--end` and save to a separate `--out` file. Only top-level start/end change (plus normal schemaVersion normalization); nested timestamps, variables, SQL literals and step intervals remain unchanged and need review.
 
 For incident replay, use `--since <duration> --end <RFC3339|@unix-ms>` so the same command keeps the same window. Do not add `--start` to that pair or use `--end` alone. Cost Meter clips anchored ranges to complete hourly buckets inside them; other command-specific window limits still apply. Use resolved `meta.start`/`meta.end` for subsequent pages when provided.
+
+Use separate paths for the configuration, `--out` and `--out-file`. Query commands reject overlapping output paths before saving. If a server reports the last page before the stated total, check the warning and narrow the time window.
 
 ## Doctor version checks
 

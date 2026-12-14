@@ -87,7 +87,40 @@ enum Prepared {
     },
 }
 
+fn check_output_paths(cli: &Cli) -> Result<(), AppError> {
+    let query_out = match &cli.command {
+        Command::Query {
+            command:
+                QueryCommand::Build { out, .. }
+                | QueryCommand::Validate { out, .. }
+                | QueryCommand::Retime { out, .. },
+        } => out.as_deref().filter(|path| *path != Path::new("-")),
+        _ => None,
+    };
+    if let (Some(query), Some(receipt)) = (query_out, cli.out_file.as_deref()) {
+        if crate::config::same_output_path(query, receipt) {
+            return Err(AppError::validation(
+                "--out and --out-file must use different paths",
+            ));
+        }
+        if receipt.is_dir() || receipt.starts_with(query) || query.starts_with(receipt) {
+            return Err(AppError::validation("choose two separate output files"));
+        }
+    }
+    let outputs = [cli.out_file.as_deref(), query_out];
+    for output in outputs.into_iter().flatten() {
+        let settings = config_path(cli.config_file.as_deref())?;
+        if crate::config::same_output_path(output, &settings) {
+            return Err(AppError::validation(
+                "output must not overwrite the configuration file",
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
+    check_output_paths(cli)?;
     if cli.dry_run
         && !matches!(
             &cli.command,
@@ -1956,6 +1989,11 @@ fn apply_pagination_meta(meta: &mut Meta, response: &Value) {
             .total
             .map(|total| offset.saturating_add(count as u32) < total)
             .unwrap_or(count as u32 >= limit);
+        if meta.has_more == Some(false) && meta.total.is_some() && inferred {
+            meta.warnings.push(
+                "server reported hasMore=false before the reported total was reached; results may be incomplete, verify the time window".into(),
+            );
+        }
         if meta.has_more.is_none() {
             meta.has_more = Some(inferred);
             if inferred {
@@ -2227,6 +2265,20 @@ pub(crate) fn config_path(explicit: Option<&Path>) -> Result<PathBuf, AppError> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn contradictory_end_of_results_warns_without_inventing_an_offset() {
+        let mut meta = Meta {
+            limit: Some(2),
+            ..Meta::default()
+        };
+        apply_pagination_meta(
+            &mut meta,
+            &json!({"data":{"total":3,"hasMore":false,"items":[1,2]}}),
+        );
+        assert_eq!(meta.next_offset, None);
+        assert!(meta.warnings.iter().any(|w| w.contains("hasMore=false")));
+    }
+
     use std::cell::Cell;
 
     use chrono::TimeZone;

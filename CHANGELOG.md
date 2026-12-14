@@ -6,6 +6,13 @@ baselines, not evidence of a published release.
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-15
+
+### Fixed
+
+- Reject exports to the active configuration file before executing the command.
+- Check query payload and receipt destinations before saving. Warn if a server marks a page as final before its reported total.
+
 ## [0.15.1] - 2026-12-11
 
 ### Changed

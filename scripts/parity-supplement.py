@@ -89,6 +89,10 @@ def run_one(cli, args):
         record('凭据','注销不影响另一份配置',bool(files_with_token(other_secret)))
         invoke(*alternate,'--profile',name,'auth','logout')
         record('凭据','第二份配置独立注销',not files_with_token(other_secret))
+        for label, flags, target in [('默认配置', [], config), ('显式配置', alternate, Path(alternate[1]))]:
+            before = target.read_bytes()
+            output = invoke(*flags, 'profile', 'list', '--out-file', str(target), rc=2)
+            record('导出', label + '拒绝覆盖且原文不变', not output and target.read_bytes() == before)
         def skill_rows(*args):
             return json.loads(invoke('skills', *args))['data']
         catalog = {row['target']: Path(row['path']) for row in skill_rows('targets')}

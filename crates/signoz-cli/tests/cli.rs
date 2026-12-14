@@ -1964,3 +1964,74 @@ fn clap_errors_are_structured_for_auto_output_in_a_pipeline() {
         .stderr(predicate::str::contains("\"code\": \"validation\""))
         .stderr(predicate::str::contains("unexpected argument"));
 }
+
+#[test]
+fn export_cannot_replace_config_or_change_it_before_rejection() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.toml");
+    std::fs::write(&path, "# original\n").unwrap();
+    Command::cargo_bin("signoz-cli")
+        .unwrap()
+        .current_dir(dir.path())
+        .arg("--config-file")
+        .arg(&path)
+        .args([
+            "config",
+            "set",
+            "language",
+            "zh",
+            "--out-file",
+            "./config.toml",
+        ])
+        .assert()
+        .code(2)
+        .stdout("")
+        .stderr(predicates::str::contains("overwrite"));
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "# original\n");
+}
+
+#[test]
+fn query_output_paths_are_checked_before_saving() {
+    let dir = tempfile::tempdir().unwrap();
+    for dest in ["./body.json", ".", "body.json/receipt.json"] {
+        Command::cargo_bin("signoz-cli")
+            .unwrap()
+            .current_dir(dir.path())
+            .args([
+                "query",
+                "build",
+                "--signal",
+                "logs",
+                "--out",
+                "body.json",
+                "--out-file",
+                dest,
+            ])
+            .assert()
+            .code(2)
+            .stdout("");
+        assert!(!dir.path().join("body.json").exists());
+    }
+    Command::cargo_bin("signoz-cli")
+        .unwrap()
+        .current_dir(dir.path())
+        .args([
+            "query",
+            "build",
+            "--signal",
+            "logs",
+            "--out",
+            "body.json",
+            "--out-file",
+            "receipt.json",
+        ])
+        .assert()
+        .success()
+        .stdout("");
+    Command::cargo_bin("signoz-cli")
+        .unwrap()
+        .current_dir(dir.path())
+        .args(["query", "validate", "--file", "body.json"])
+        .assert()
+        .success();
+}
