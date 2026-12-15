@@ -65,7 +65,7 @@ pub struct Cli {
     /// Select JSON output.
     #[arg(long, global = true, conflicts_with = "output")]
     pub json: bool,
-    /// Save output atomically to a separate file.
+    /// Save output atomically to a regular file.
     #[arg(long, global = true, value_hint = clap::ValueHint::FilePath)]
     pub out_file: Option<PathBuf>,
     /// Preview a data request offline.

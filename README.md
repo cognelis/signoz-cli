@@ -548,7 +548,7 @@ compatibility are not rewritten or validated against the service.
 
 ## Offline preview and file output
 
-Use separate paths for the configuration, `--out` and `--out-file`. Query commands reject overlapping output paths before saving. If a server reports the last page before the stated total, check the warning and narrow the time window.
+Use separate regular files for `--out` and `--out-file`. Keep both clear of the configuration, its lock and managed credentials. Query commands reject overlapping output paths before saving. If a server reports the last page before the stated total, check the warning and narrow the time window.
 
 Metric queries preview their metadata lookup; the final aggregation depends on the response. The existing query preview command contacts the server unless --dry-run is present.
 

@@ -74,6 +74,10 @@ def run_one(cli, args):
         paths = files_with_token()
         config = Path(json.loads(invoke('config','path'))['data']['path']).resolve()
         record('凭据','明文仅在私有凭据文件',bool(paths) and all(path!=config and path.stat().st_mode & 0o077==0 for path in paths))
+        for path in paths:
+            before = path.read_bytes()
+            output = invoke('profile', 'list', '--out-file', str(path), rc=2)
+            record('导出', '托管凭据文件拒绝覆盖', not output and path.read_bytes() == before)
         alternate = ['--config-file',str(config.with_name('alternate'+config.suffix))]
         subprocess.run(['expect',str(BASE/'parity-file-store.exp'),cli,*alternate],env=env,cwd=home,check=True,timeout=15)
         invoke(*alternate,'profile','add',name,*add.get(cli,[]))
@@ -93,6 +97,13 @@ def run_one(cli, args):
             before = target.read_bytes()
             output = invoke(*flags, 'profile', 'list', '--out-file', str(target), rc=2)
             record('导出', label + '拒绝覆盖且原文不变', not output and target.read_bytes() == before)
+        lock = (config.with_name('.' + cli + '.lock') if cli in ('mongodb-cli','signoz-cli')
+                else Path(str(config) + '.lock'))
+        before = config.read_bytes()
+        for label, target, code in [('配置锁', lock, 2), ('已有目录', home,
+                {'signoz-cli':7, 'mongodb-cli':7, 'langfuse-cli':6}.get(cli, 2))]:
+            output = invoke('profile', 'remove', name, '--out-file', str(target), rc=code)
+            record('导出', label + '拒绝写入并保留 profile', not output and config.read_bytes() == before)
         def skill_rows(*args):
             return json.loads(invoke('skills', *args))['data']
         catalog = {row['target']: Path(row['path']) for row in skill_rows('targets')}

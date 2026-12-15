@@ -98,21 +98,32 @@ fn check_output_paths(cli: &Cli) -> Result<(), AppError> {
         _ => None,
     };
     if let (Some(query), Some(receipt)) = (query_out, cli.out_file.as_deref()) {
-        if crate::config::same_output_path(query, receipt) {
+        if crate::config::paths_overlap(query, receipt) {
             return Err(AppError::validation(
                 "--out and --out-file must use different paths",
             ));
         }
-        if receipt.is_dir() || receipt.starts_with(query) || query.starts_with(receipt) {
+        if receipt.is_dir() {
             return Err(AppError::validation("choose two separate output files"));
         }
     }
     let outputs = [cli.out_file.as_deref(), query_out];
     for output in outputs.into_iter().flatten() {
         let settings = config_path(cli.config_file.as_deref())?;
-        if crate::config::same_output_path(output, &settings) {
+        let regular = match fs::metadata(output) {
+            Ok(info) => info.is_file(),
+            Err(error) => error.kind() == io::ErrorKind::NotFound,
+        };
+        if !regular || output.as_os_str().as_encoded_bytes().last() == Some(&b'/') {
+            let message = "output requires a regular file";
+            if cli.out_file.as_deref() == Some(output) {
+                return Err(ClientError::new(ErrorCode::IncompatibleResponse, message).into());
+            }
+            return Err(AppError::validation(message));
+        }
+        if crate::config::conflicts_with_config(output, &settings) {
             return Err(AppError::validation(
-                "output must not overwrite the configuration file",
+                "output must not overwrite configuration, locks or managed credentials",
             ));
         }
     }

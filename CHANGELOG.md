@@ -6,6 +6,10 @@ baselines, not evidence of a published release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Check export destinations before running commands. Reject directories, special files and paths that conflict with configuration, locks or managed credentials.
+
 ## [0.15.2] - 2026-12-15
 
 ### Fixed

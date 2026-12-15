@@ -42,7 +42,7 @@ To compare the same saved query across windows, use `query retime --file saved.j
 
 For incident replay, use `--since <duration> --end <RFC3339|@unix-ms>` so the same command keeps the same window. Do not add `--start` to that pair or use `--end` alone. Cost Meter clips anchored ranges to complete hourly buckets inside them; other command-specific window limits still apply. Use resolved `meta.start`/`meta.end` for subsequent pages when provided.
 
-Use separate paths for the configuration, `--out` and `--out-file`. Query commands reject overlapping output paths before saving. If a server reports the last page before the stated total, check the warning and narrow the time window.
+Use separate regular files for `--out` and `--out-file`. Keep both clear of the configuration, its lock and managed credentials. Query commands reject overlapping output paths before saving. If a server reports the last page before the stated total, check the warning and narrow the time window.
 
 ## Doctor version checks
 
