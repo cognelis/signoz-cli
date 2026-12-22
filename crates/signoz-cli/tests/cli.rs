@@ -16,6 +16,32 @@ const CANONICAL_OPENAI_METADATA: &[u8] = include_bytes!(concat!(
     "/../../plugins/signoz-cli/skills/signoz-cli/agents/openai.yaml"
 ));
 
+#[test]
+fn blank_query_filters_do_not_add_empty_conditions() {
+    for (signal, extra, expected) in [
+        (
+            "logs",
+            vec!["--search", "timeout"],
+            "body CONTAINS 'timeout'",
+        ),
+        ("traces", vec![], ""),
+    ] {
+        let result = Command::cargo_bin("signoz-cli")
+            .unwrap()
+            .args([
+                "--raw", "query", "build", "--signal", signal, "--since", "30m", "--filter", " \t ",
+            ])
+            .args(extra)
+            .assert()
+            .success();
+        let body: serde_json::Value = serde_json::from_slice(&result.get_output().stdout).unwrap();
+        assert_eq!(
+            body["compositeQuery"]["queries"][0]["spec"]["filter"]["expression"],
+            expected
+        );
+    }
+}
+
 fn skill_command(home: &Path, claude_config: &Path) -> Command {
     let config = home.join("broken.toml");
     std::fs::write(&config, "not valid = [").unwrap();

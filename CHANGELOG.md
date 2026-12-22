@@ -6,6 +6,16 @@ baselines, not evidence of a published release.
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-22
+
+### Fixed
+
+- Ignore whitespace-only filter expressions in log and trace queries so optional filters from scripts cannot produce an empty `AND ()` clause.
+
+### Documentation
+
+- Document `brew install cognelis/tools/signoz-cli` in both the English and Simplified Chinese READMEs.
+
 ## [0.17.0] - 2026-12-22
 
 ### Added

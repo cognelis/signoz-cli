@@ -1513,15 +1513,16 @@ fn profile_description(text: &str) -> Result<String, AppError> {
 
 impl SignalFilter {
     fn expression(&self) -> Result<Option<String>, AppError> {
+        let filter = self.filter.as_deref().filter(|s| !s.trim().is_empty());
         let Some(service) = &self.service else {
-            return Ok(self.filter.clone());
+            return Ok(filter.map(str::to_owned));
         };
         if service.trim().is_empty() || service.contains(char::is_control) {
             return Err(AppError::validation(
                 "--service requires a non-empty, single-line service name",
             ));
         }
-        Ok(Some(service_filter(service, self.filter.as_deref())))
+        Ok(Some(service_filter(service, filter)))
     }
 }
 
