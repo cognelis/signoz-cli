@@ -574,3 +574,67 @@ fn saves_offline_plans_without_credentials_and_preserves_output_on_error() {
         .failure();
     assert_eq!(std::fs::read(file).unwrap(), original);
 }
+
+#[test]
+fn service_and_order_apply_to_raw_queries_without_breaking_aggregations() {
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = dir.path().join("empty.toml");
+    for signal in ["logs", "traces"] {
+        let output = builder(&cfg)
+            .args([
+                "--signal",
+                signal,
+                "--service",
+                "shop's\\web",
+                "--order",
+                "asc",
+                "--filter",
+                "x = 1 OR y = 2",
+                "--since",
+                "15m",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let data: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let spec = &data["compositeQuery"]["queries"][0]["spec"];
+        assert_eq!(
+            spec["filter"]["expression"],
+            r"(service.name = 'shop\'s\\web') AND (x = 1 OR y = 2)"
+        );
+        let keys = spec["order"].as_array().unwrap();
+        assert_eq!(keys.len(), if signal == "logs" { 2 } else { 1 });
+        assert!(keys.iter().all(|k| k["direction"] == "asc"));
+        builder(&cfg)
+            .args([
+                "--signal",
+                signal,
+                "--aggregation",
+                "count",
+                "--service",
+                "shop",
+            ])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("service.name = 'shop'"));
+        builder(&cfg)
+            .args([
+                "--signal",
+                signal,
+                "--aggregation",
+                "count",
+                "--order",
+                "asc",
+            ])
+            .assert()
+            .code(2);
+        builder(&cfg)
+            .args(["--signal", signal, "--service", "  "])
+            .assert()
+            .code(2);
+    }
+}

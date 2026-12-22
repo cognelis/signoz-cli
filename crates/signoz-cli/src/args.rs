@@ -635,6 +635,16 @@ impl Signal {
     }
 }
 
+#[derive(Clone, Debug, Args)]
+pub struct SignalFilter {
+    /// Filter by service.
+    #[arg(long)]
+    pub service: Option<String>,
+    /// Filter with a query expression.
+    #[arg(long)]
+    pub filter: Option<String>,
+}
+
 #[derive(Clone, Debug, Subcommand)]
 pub enum LogsCommand {
     /// Search log records.
@@ -642,9 +652,11 @@ pub enum LogsCommand {
         /// Search for text.
         #[arg(long)]
         search: Option<String>,
-        /// Filter with a query expression.
-        #[arg(long)]
-        filter: Option<String>,
+        #[command(flatten)]
+        filter: SignalFilter,
+        /// Set sort direction.
+        #[arg(long, value_enum, default_value = "desc")]
+        order: SortOrder,
         #[command(flatten)]
         time: TimeArgs,
         #[command(flatten)]
@@ -652,9 +664,8 @@ pub enum LogsCommand {
     },
     /// Aggregate log records.
     Aggregate {
-        /// Filter with a query expression.
-        #[arg(long)]
-        filter: Option<String>,
+        #[command(flatten)]
+        filter: SignalFilter,
         /// Choose an aggregation.
         #[arg(long, value_enum, default_value = "count")]
         aggregation: AggregateFunction,
@@ -680,9 +691,11 @@ pub enum LogsCommand {
 pub enum TracesCommand {
     /// Search trace spans.
     Search {
-        /// Filter with a query expression.
-        #[arg(long)]
-        filter: Option<String>,
+        #[command(flatten)]
+        filter: SignalFilter,
+        /// Set sort direction.
+        #[arg(long, value_enum, default_value = "desc")]
+        order: SortOrder,
         #[command(flatten)]
         time: TimeArgs,
         #[command(flatten)]
@@ -690,9 +703,8 @@ pub enum TracesCommand {
     },
     /// Aggregate trace spans.
     Aggregate {
-        /// Filter with a query expression.
-        #[arg(long)]
-        filter: Option<String>,
+        #[command(flatten)]
+        filter: SignalFilter,
         /// Choose an aggregation.
         #[arg(long, value_enum, default_value = "count")]
         aggregation: AggregateFunction,
@@ -1224,11 +1236,13 @@ pub enum QueryCommand {
         /// Search log body text (logs only).
         #[arg(long)]
         search: Option<String>,
-        /// Filter with a query expression.
-        #[arg(long)]
-        filter: Option<String>,
+        #[command(flatten)]
+        filter: SignalFilter,
+        /// Set sort direction.
+        #[arg(long, value_enum, default_value = "desc")]
+        order: SortOrder,
         /// Build an aggregation instead of raw records.
-        #[arg(long, value_enum, conflicts_with_all = ["search", "offset"])]
+        #[arg(long, value_enum, conflicts_with_all = ["search", "offset", "order"])]
         aggregation: Option<AggregateFunction>,
         /// Aggregate this field.
         #[arg(long, requires = "aggregation")]

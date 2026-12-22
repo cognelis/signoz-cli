@@ -222,6 +222,8 @@ signoz-cli --raw query build --signal logs --since 30m --search 'timeout' --filt
 signoz-cli --raw query build --signal traces --start '2026-11-11T00:00:00Z' --end '2026-11-11T01:00:00Z' --filter "service.name = 'checkout'" > traces.json
 ```
 
+用 `signoz-cli logs search --service checkout --order asc --since 30m --search timeout` 从最早的异常开始排查。日志和调用链的检索、聚合以及 `query build` 均支持用 `--service` 精确匹配服务名，与现有筛选条件同时生效。查询原始记录时可指定 `--order asc|desc`，默认最新在前。翻页时请保持时间窗、顺序和筛选条件一致。
+
 `query build` 在本地生成固定时间窗口的 Query Builder v5 请求，不读取连接凭据。`--search` 仅适用于日志。检查筛选条件后，选择目标 profile，运行 `doctor`，再用同一文件进行服务端预览和查询：
 
 ```sh

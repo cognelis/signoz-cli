@@ -3,7 +3,7 @@ name: signoz-cli
 description: Query SigNoz observability data with the signoz-cli executable - logs, traces, metrics, services, exceptions, alerts, rules, dashboards, and infrastructure across named profiles such as test and prod. Use it for SigNoz investigations and whenever the user asks for the CLI, a shell command, CI, or JSON output; when the SigNoz MCP server is configured, prefer its tools.
 license: MIT
 metadata:
-  cli-version: 0.16.0
+  cli-version: 0.17.0
 ---
 
 # SigNoz CLI
@@ -33,6 +33,8 @@ Repair an intended installation with `skills install --target NAME` or `skills i
 Changing the default credential store preserves existing account references. To move credentials, use `config set credential-store STORE --migrate` when the user requests it. Read `data.migrated` and `meta.warnings`, and repeat the same command if source cleanup is pending. Do not print or manually copy credential contents.
 
 ## Draft a log or trace investigation before connecting
+
+Find the first incident records with `signoz-cli logs search --service checkout --order asc --since 30m --search timeout`. Use `--service` for an exact service name on log and trace searches, aggregations and `query build`. It combines with existing filters using AND. Raw searches accept `--order asc|desc` (default newest first). Keep the same time window, order and filters when paging.
 
 For request composition, use `query build --signal logs|traces` with the usual time/filter/limit/offset flags; `--search` applies only to raw logs. This is local and needs no profile or doctor. Use `--out request.json` to save the raw v5 payload atomically (stdout retains its selected format), inspect its exact time window and predicates, then select the user-intended profile and run doctor before `query preview --file ... --explain` and `query run --file ...`. Reuse the same file across preview and execution. Local construction does not validate server-side filter syntax or compatibility, and supplied filter values may be sensitive.
 

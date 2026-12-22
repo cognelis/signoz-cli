@@ -1336,6 +1336,8 @@ async fn log_search_sends_v5_spec_and_reports_pagination_meta() {
             "requestType": "raw",
             "compositeQuery": {"queries": [{"spec": {
                 "signal": "logs",
+                "filter":{"expression":"(body CONTAINS 'timeout') AND (service.name = 'checkout')"},
+                "order":[{"key":{"name":"timestamp"},"direction":"asc"},{"key":{"name":"id"},"direction":"asc"}],
                 "limit": 1,
                 "offset": 2
             }}]}
@@ -1354,6 +1356,12 @@ async fn log_search_sends_v5_spec_and_reports_pagination_meta() {
             "json",
             "logs",
             "search",
+            "--service",
+            "checkout",
+            "--order",
+            "asc",
+            "--search",
+            "timeout",
             "--since",
             "1h",
             "--limit",

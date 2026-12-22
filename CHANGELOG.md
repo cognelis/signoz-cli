@@ -6,6 +6,12 @@ baselines, not evidence of a published release.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
+### Added
+
+- Scope log and trace searches, aggregations and local query builds to an exact `--service`. Use `--order asc` to read raw records from the start of an incident. Logs also sort the ID in the chosen direction to break timestamp ties.
+
 ## [0.16.0] - 2026-12-22
 
 ### Added

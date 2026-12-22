@@ -105,6 +105,17 @@ pub fn resolve_metric_aggregation(
 }
 
 pub fn log_search(window: TimeWindow, search: Option<&str>, limit: u32, offset: u32) -> Value {
+    log_search_ordered(window, search, limit, offset, false)
+}
+
+pub fn log_search_ordered(
+    window: TimeWindow,
+    search: Option<&str>,
+    limit: u32,
+    offset: u32,
+    ascending: bool,
+) -> Value {
+    let direction = if ascending { "asc" } else { "desc" };
     let filter = search
         .map(|value| format!("body CONTAINS '{}'", escape_literal(value)))
         .unwrap_or_default();
@@ -119,8 +130,8 @@ pub fn log_search(window: TimeWindow, search: Option<&str>, limit: u32, offset: 
             "limit": limit.max(1),
             "offset": offset,
             "order": [
-                {"key": {"name": "timestamp"}, "direction": "desc"},
-                {"key": {"name": "id"}, "direction": "desc"}
+                {"key": {"name": "timestamp"}, "direction": direction},
+                {"key": {"name": "id"}, "direction": direction}
             ],
             "having": {"expression": ""},
             "selectFields": []
@@ -148,6 +159,17 @@ pub fn log_aggregate(
 }
 
 pub fn trace_search(window: TimeWindow, filter: Option<&str>, limit: u32, offset: u32) -> Value {
+    trace_search_ordered(window, filter, limit, offset, false)
+}
+
+pub fn trace_search_ordered(
+    window: TimeWindow,
+    filter: Option<&str>,
+    limit: u32,
+    offset: u32,
+    ascending: bool,
+) -> Value {
+    let direction = if ascending { "asc" } else { "desc" };
     envelope(
         window,
         "raw",
@@ -158,7 +180,7 @@ pub fn trace_search(window: TimeWindow, filter: Option<&str>, limit: u32, offset
             "filter": {"expression": filter.unwrap_or_default()},
             "limit": limit.max(1),
             "offset": offset,
-            "order": [{"key": {"name": "timestamp"}, "direction": "desc"}],
+            "order": [{"key": {"name": "timestamp"}, "direction": direction}],
             "having": {"expression": ""},
             "selectFields": [
                 {"name": "service.name", "fieldDataType": "string", "signal": "traces", "fieldContext": "resource"},
@@ -332,6 +354,15 @@ fn envelope(window: TimeWindow, request_type: &str, spec: Value) -> Value {
         "formatOptions": {"formatTableResultForUI": false, "fillGaps": false},
         "variables": {}
     })
+}
+
+/// Combine an exact service name with an optional user-supplied filter.
+pub fn service_filter(service: &str, filter: Option<&str>) -> String {
+    let predicate = format!("service.name = '{}'", escape_literal(service));
+    match filter {
+        Some(expr) if !expr.trim().is_empty() => format!("({predicate}) AND ({expr})"),
+        _ => predicate,
+    }
 }
 
 fn escape_literal(value: &str) -> String {

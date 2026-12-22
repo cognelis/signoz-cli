@@ -7,8 +7,8 @@ use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use signoz_client::{
     ClientError, ErrorCode, FieldQuery, Operation, SigNozClient, TimeWindow, log_aggregate,
-    log_search, meter_query, metric_metadata, metric_query, resolve_metric_aggregation,
-    trace_aggregate, trace_get, trace_search,
+    meter_query, metric_metadata, metric_query, resolve_metric_aggregation, trace_aggregate,
+    trace_get,
 };
 
 use crate::args::*;
@@ -18,6 +18,7 @@ use crate::config::{
 };
 use crate::doctor::DoctorReport;
 use crate::output::Meta;
+use signoz_client::query::{log_search_ordered, service_filter, trace_search_ordered};
 
 pub struct DispatchResult {
     pub command: String,
@@ -223,6 +224,7 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
                 signal,
                 search,
                 filter,
+                order,
                 aggregation,
                 aggregate_on,
                 group_by,
@@ -243,7 +245,7 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
             };
             build(
                 window(time, now)?,
-                filter.as_deref(),
+                filter.expression()?.as_deref(),
                 &expression,
                 group_by,
                 *step,
@@ -253,9 +255,10 @@ pub async fn run(cli: &Cli) -> Result<DispatchResult, AppError> {
             search_query(
                 *signal,
                 search.as_deref(),
-                filter.as_deref(),
+                filter.expression()?.as_deref(),
                 time,
                 page,
+                *order,
                 now,
             )?
         };
@@ -1102,15 +1105,17 @@ fn prepare_remote(command: &Command, now: DateTime<Utc>) -> Result<Prepared, App
             LogsCommand::Search {
                 search,
                 filter,
+                order,
                 time,
                 page,
             } => {
                 let body = search_query(
                     QueryBuildSignal::Logs,
                     search.as_deref(),
-                    filter.as_deref(),
+                    filter.expression()?.as_deref(),
                     time,
                     page,
+                    *order,
                     now,
                 )?;
                 operation("logs.search", Operation::query_raw(body))
@@ -1130,7 +1135,7 @@ fn prepare_remote(command: &Command, now: DateTime<Utc>) -> Result<Prepared, App
                     "logs.aggregate",
                     Operation::query_raw(log_aggregate(
                         window(time, now)?,
-                        filter.as_deref(),
+                        filter.expression()?.as_deref(),
                         &expression,
                         group_by,
                         *step,
@@ -1140,14 +1145,20 @@ fn prepare_remote(command: &Command, now: DateTime<Utc>) -> Result<Prepared, App
             }
         },
         Command::Traces { command } => match command {
-            TracesCommand::Search { filter, time, page } => operation(
+            TracesCommand::Search {
+                filter,
+                order,
+                time,
+                page,
+            } => operation(
                 "traces.search",
                 Operation::query_raw(search_query(
                     QueryBuildSignal::Traces,
                     None,
-                    filter.as_deref(),
+                    filter.expression()?.as_deref(),
                     time,
                     page,
+                    *order,
                     now,
                 )?),
             ),
@@ -1166,7 +1177,7 @@ fn prepare_remote(command: &Command, now: DateTime<Utc>) -> Result<Prepared, App
                     "traces.aggregate",
                     Operation::query_raw(trace_aggregate(
                         window(time, now)?,
-                        filter.as_deref(),
+                        filter.expression()?.as_deref(),
                         &expression,
                         group_by,
                         *step,
@@ -1500,18 +1511,39 @@ fn profile_description(text: &str) -> Result<String, AppError> {
     Ok(text.to_owned())
 }
 
+impl SignalFilter {
+    fn expression(&self) -> Result<Option<String>, AppError> {
+        let Some(service) = &self.service else {
+            return Ok(self.filter.clone());
+        };
+        if service.trim().is_empty() || service.contains(char::is_control) {
+            return Err(AppError::validation(
+                "--service requires a non-empty, single-line service name",
+            ));
+        }
+        Ok(Some(service_filter(service, self.filter.as_deref())))
+    }
+}
+
 fn search_query(
     signal: QueryBuildSignal,
     search: Option<&str>,
     filter: Option<&str>,
     time: &TimeArgs,
     page: &PaginationArgs,
+    order: SortOrder,
     now: DateTime<Utc>,
 ) -> Result<Value, AppError> {
     let window = window(time, now)?;
     match signal {
         QueryBuildSignal::Logs => {
-            let mut body = log_search(window, search, page.limit, page.offset);
+            let mut body = log_search_ordered(
+                window,
+                search,
+                page.limit,
+                page.offset,
+                matches!(order, SortOrder::Asc),
+            );
             merge_filter(&mut body, filter);
             Ok(body)
         }
@@ -1521,7 +1553,13 @@ fn search_query(
                     "--search is only supported for logs; use --filter for traces",
                 ));
             }
-            Ok(trace_search(window, filter, page.limit, page.offset))
+            Ok(trace_search_ordered(
+                window,
+                filter,
+                page.limit,
+                page.offset,
+                matches!(order, SortOrder::Asc),
+            ))
         }
     }
 }

@@ -441,6 +441,8 @@ completed; the message states whether an update or reload is needed.
 
 ## Draft and review log/trace queries
 
+Find the first incident records with `signoz-cli logs search --service checkout --order asc --since 30m --search timeout`. Use `--service` for an exact service name on log and trace searches, aggregations and `query build`. It combines with existing filters using AND. Raw searches accept `--order asc|desc` (default newest first). Keep the same time window, order and filters when paging.
+
 Build a fixed query payload locally, before selecting a connection:
 
 ```sh
