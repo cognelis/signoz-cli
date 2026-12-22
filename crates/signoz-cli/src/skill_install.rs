@@ -74,6 +74,19 @@ pub fn status(target: SkillTarget, dir: Option<&Path>) -> Result<Vec<StatusResul
     Ok(inspect_targets(&environment_targets(target, dir)?))
 }
 
+/// Include absent files and their parents so a report cannot prevent a later install.
+pub(crate) fn conflicts_with_output(
+    target: SkillTarget,
+    dir: Option<&Path>,
+    output: &Path,
+) -> Result<bool, String> {
+    Ok(environment_targets(target, dir)?.iter().any(|target| {
+        target.agent.managed_files().iter().any(|file| {
+            crate::config::paths_overlap(output, &target.directory.join(file.relative_path))
+        })
+    }))
+}
+
 pub fn targets() -> Result<Vec<serde_json::Value>, String> {
     SkillTarget::value_variants().iter().copied()
         .filter(|agent| !matches!(agent, Agent::All | Agent::Both))
