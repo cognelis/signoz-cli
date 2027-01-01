@@ -60,18 +60,23 @@ def run_one(cli, args):
                'langfuse-cli':['--host','https://example.invalid','--public-key','pk-fixture'],
                'signoz-cli':['--url','https://example.invalid']}
         invoke('profile','add',name,*add.get(cli,[]))
-        token = 'parity-secret-' + name
+        token = 'parity-secret-' + name + 'x' * 8192
         via_stdin = {'jira-cli':'--token-stdin','langfuse-cli':'--secret-key-stdin','signoz-cli':'--api-key-stdin'}
         value = 'redis://:'+token+'@localhost' if cli=='redys-cli' else ('mongodb://fixture:'+token+'@localhost' if cli=='mongodb-cli' else token)
+        def files_with_token(secret=token):
+            return [path for path in home.rglob('*') if not path.is_symlink() and path.is_file()
+                    and path.stat().st_size<1024*1024 and secret.encode() in path.read_bytes()]
+        paste = value.replace(token, 'long-paste-' + 'p' * 1200)
+        login = subprocess.run(['expect', str(BASE/'parity-long-login.exp'), cli, name],
+                               env=dict(env, PARITY_PASTE=paste), cwd=home, timeout=15)
+        record('凭据','长凭据粘贴完整且不回显',login.returncode == 0 and bool(files_with_token(paste)))
         proc = subprocess.run([str(binary),'--profile',name,'auth','login',via_stdin.get(cli,'--uri-stdin'),'--no-verify'],
                               env=env,cwd=home,input=value+'\n',capture_output=True,text=True,timeout=15)
         if proc.returncode: raise ValueError(f'{cli} fixture login failed ({proc.returncode})')
         views = invoke('config','show') + invoke('profile','show',name) + invoke('auth','status','--profile',name)
         record('凭据','登录及本地查询脱敏',all(token not in text for text in (proc.stdout,proc.stderr,views)))
-        def files_with_token(secret=token):
-            return [path for path in home.rglob('*') if not path.is_symlink() and path.is_file()
-                    and path.stat().st_size<1024*1024 and secret.encode() in path.read_bytes()]
         paths = files_with_token()
+        record('凭据','长凭据通过管道完整替换',bool(paths) and not files_with_token(paste))
         config = Path(json.loads(invoke('config','path'))['data']['path']).resolve()
         record('凭据','明文仅在私有凭据文件',bool(paths) and all(path!=config and path.stat().st_mode & 0o077==0 for path in paths))
         for path in paths:

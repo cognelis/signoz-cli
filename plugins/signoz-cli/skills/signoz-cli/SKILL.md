@@ -3,7 +3,7 @@ name: signoz-cli
 description: Query SigNoz observability data with the signoz-cli executable - logs, traces, metrics, services, exceptions, alerts, rules, dashboards, and infrastructure across named profiles such as test and prod. Use it for SigNoz investigations and whenever the user asks for the CLI, a shell command, CI, or JSON output; when the SigNoz MCP server is configured, prefer its tools.
 license: MIT
 metadata:
-  cli-version: 0.17.1
+  cli-version: 0.17.2
 ---
 
 # SigNoz CLI
@@ -155,6 +155,8 @@ For a non-interactive persistent setup, use `profile add`, `profile use`, and a 
 Never add an API key to a command-line flag. The CLI deliberately provides no `--api-key` option. Do not persist the key in repository files.
 
 Saved API keys live in the credential store chosen with `signoz-cli config set credential-store <store>`: `keychain` (the default operating-system keyring), `security` (macOS only, the same login keychain read through `/usr/bin/security`), or `file` (`credentials.toml` beside the config file, owner-only but plain text). On macOS the default store asks again for every rebuilt or upgraded binary. If the user keeps being asked to approve keychain access, suggest `signoz-cli config set credential-store security --migrate`: each key then asks once (choose Always Allow), and upgrades do not ask again. `--migrate` moves the keys of existing profiles; without it already-saved accounts keep their original store. Switching to `file` needs confirmation in the user's own terminal, and `SIGNOZ_CLI_CREDENTIAL_STORE` overrides the setting; never set it yourself.
+
+For long API keys, have the user pipe a single line to `auth login --api-key-stdin` from their secret manager. Very long values in the macOS `security` store may trigger an extra Keychain approval for the native write.
 
 ## Select an environment
 

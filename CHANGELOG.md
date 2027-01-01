@@ -6,6 +6,12 @@ baselines, not evidence of a published release.
 
 ## [Unreleased]
 
+## [0.17.2] - 2027-01-01
+
+### Fixed
+
+- Preserve long API keys in the macOS `security` store and when pasting at the hidden prompt. A trailing LF or CRLF no longer counts against the 64 KiB stdin limit. If an earlier login failed, run `auth login` again.
+
 ## [0.17.1] - 2026-12-22
 
 ### Fixed

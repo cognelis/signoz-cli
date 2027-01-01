@@ -105,6 +105,8 @@ signoz-cli --profile prod doctor --output json
 | `security`（macOS） | 通过系统的 `/usr/bin/security` 读取同一登录钥匙串。可按条目选择“始终允许”。 |
 | `file` | 密钥以明文存入配置目录的 `credentials.toml`，仅当前用户可读。切换时需在交互终端确认。 |
 
+可通过 `auth login --api-key-stdin` 传入单行长凭据。64 KiB 上限不计末尾的 LF 或 CRLF。如果超过 macOS `security` 命令的缓冲区，CLI 会通过原生接口写入同一个钥匙串条目，系统可能再次请求授权。
+
 ```sh
 signoz-cli config set credential-store security --migrate
 ```

@@ -1,0 +1,20 @@
+# A single terminal paste crosses the macOS canonical line buffer.
+log_user 0
+set timeout 10
+set stty_init "rows 40 columns 160"
+set env(TERM) xterm-256color
+lassign $argv cli profile
+set value $env(PARITY_PASTE)
+unset env(PARITY_PASTE)
+spawn -noecho $cli --profile $profile auth login --no-verify --json
+expect {
+    -re {for profile|Jira API Token|Redis 连接串} {after 80}
+    eof {exit 1}
+    timeout {exit 1}
+}
+send -- "$value\r"
+expect {
+    -exact "long-paste-" {exit 1}
+    eof {exit [lindex [wait] 3]}
+    timeout {exit 1}
+}

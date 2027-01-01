@@ -183,6 +183,8 @@ Changing an instance address with `profile update <name> --url <url>` clears its
 | `security` (macOS) | The same login keychain, read through `/usr/bin/security` | Each key asks once for that Apple-signed tool; choose Always Allow and upgrades stay quiet |
 | `file` | `credentials.toml` beside the config file, readable only by its owner | Never prompts, but keeps keys in plain text; switching to it needs confirmation in an interactive terminal |
 
+For long API keys, pipe a single line to `auth login --api-key-stdin`. The 64 KiB limit excludes a trailing LF or CRLF. When a value exceeds the macOS `security` command buffer, the CLI writes the same Keychain item through the native API. macOS may request additional approval.
+
 ```sh
 signoz-cli config set credential-store security --migrate
 ```

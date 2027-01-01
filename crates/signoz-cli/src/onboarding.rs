@@ -244,15 +244,7 @@ pub async fn run_login(
             )
             .with_hint("Pipe the key to `signoz-cli auth login --api-key-stdin`"));
         }
-        SecretString::from(prompt_io(
-            cliclack::password(format!("API key for profile '{profile}'"))
-                .validate(|value: &String| {
-                    (!value.trim().is_empty())
-                        .then_some(())
-                        .ok_or("API key is required")
-                })
-                .interact(),
-        )?)
+        prompt_io(prompt_api_key(format!("API key for profile '{profile}'")))?
     };
 
     let verification = if no_verify {
@@ -336,6 +328,30 @@ pub async fn run_login(
     })
 }
 
+fn prompt_api_key(label: impl std::fmt::Display) -> io::Result<SecretString> {
+    let mut prompt = cliclack::password(label).validate(|value: &String| {
+        (!value.trim().is_empty())
+            .then_some(())
+            .ok_or("API key is required")
+    });
+    #[cfg(unix)]
+    let result = {
+        use rustix::termios::{OptionalActions, tcgetattr, tcsetattr};
+        // Keep the terminal noncanonical between keystrokes so large pastes don't lose their tail.
+        let original = tcgetattr(io::stdin())?;
+        let mut raw = original.clone();
+        raw.make_raw();
+        raw.output_modes = original.output_modes;
+        tcsetattr(io::stdin(), OptionalActions::Now, &raw)?;
+        let result = prompt.interact();
+        tcsetattr(io::stdin(), OptionalActions::Flush, &original)?;
+        result
+    };
+    #[cfg(not(unix))]
+    let result = prompt.interact();
+    result.map(SecretString::from)
+}
+
 fn prompt_setup(
     config: &ConfigFile,
     selected_profile: Option<&str>,
@@ -353,15 +369,7 @@ fn prompt_setup(
             .validate(|value: &String| SigNozOrigin::parse(value).map(|_| ()))
             .interact(),
     )?;
-    let api_key = SecretString::from(prompt_io(
-        cliclack::password("SigNoz API key")
-            .validate(|value: &String| {
-                (!value.trim().is_empty())
-                    .then_some(())
-                    .ok_or("API key is required")
-            })
-            .interact(),
-    )?);
+    let api_key = prompt_io(prompt_api_key("SigNoz API key"))?;
     let skill_target = prompt_io(
         cliclack::select("Install the SigNoz Skill for coding agents?")
             .item(
@@ -561,19 +569,19 @@ fn read_api_key(reader: &mut impl Read) -> Result<String, AppError> {
     const MAX_API_KEY_BYTES: u64 = 64 * 1024;
     let mut value = String::new();
     reader
-        .take(MAX_API_KEY_BYTES + 1)
+        // Allow CRLF plus one byte to detect overflow.
+        .take(MAX_API_KEY_BYTES + 3)
         .read_to_string(&mut value)
         .map_err(|error| AppError::config(error.to_string()))?;
+    let value = value
+        .strip_suffix("\r\n")
+        .or_else(|| value.strip_suffix('\n'))
+        .unwrap_or(&value);
     if value.len() as u64 > MAX_API_KEY_BYTES {
         return Err(AppError::validation(format!(
             "API key from stdin exceeds the {MAX_API_KEY_BYTES}-byte limit"
         )));
     }
-    let value = value
-        .strip_suffix("\r\n")
-        .or_else(|| value.strip_suffix('\n'))
-        .unwrap_or(&value)
-        .to_owned();
     if value.is_empty() {
         return Err(AppError::validation("API key from stdin is empty"));
     }
@@ -582,7 +590,7 @@ fn read_api_key(reader: &mut impl Read) -> Result<String, AppError> {
             "API key from stdin must be exactly one non-empty line",
         ));
     }
-    Ok(value)
+    Ok(value.to_owned())
 }
 
 fn prompt_io<T>(result: io::Result<T>) -> Result<T, AppError> {
@@ -684,6 +692,11 @@ mod tests {
         let key = read_api_key(&mut input).unwrap();
 
         assert_eq!(key, "  key-with-spaces  ");
+        let limit = "x".repeat(64 * 1024);
+        for ending in ["", "\n", "\r\n"] {
+            let mut input = io::Cursor::new(format!("{limit}{ending}"));
+            assert_eq!(read_api_key(&mut input).unwrap(), limit);
+        }
     }
 
     #[test]
